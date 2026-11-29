@@ -1,5 +1,5 @@
-import type { LatLng } from './geo';
-import { distanceMeters, estimateDriveMinutes, estimateWalkMinutes } from './geo';
+import type { LatLng, TravelMode } from './geo';
+import { distanceMeters, estimateMinutes } from './geo';
 import type { Area, AttributeGroup, AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
 
 let loading: Promise<void> | null = null;
@@ -263,7 +263,7 @@ export class GooglePlaceProvider implements PlaceProvider {
     return toPlaceInfo(place);
   }
 
-  async travel(origin: LatLng, places: PlaceInfo[], mode: 'WALKING' | 'DRIVING'): Promise<Record<string, TravelInfo>> {
+  async travel(origin: LatLng, places: PlaceInfo[], mode: TravelMode): Promise<Record<string, TravelInfo>> {
     const out: Record<string, TravelInfo> = {};
     if (this.routesAvailable && places.length) {
       try {
@@ -280,14 +280,14 @@ export class GooglePlaceProvider implements PlaceProvider {
           }
         });
       } catch (e) {
-        console.warn('Routes API unavailable, using estimates', e);
-        this.routesAvailable = false;
+        console.warn('Routes API failed, using estimates', e);
+        // Only give up for the session when the key isn't allowed to use Routes; other errors (e.g. no transit here) are per request.
+        if (/REQUEST_DENIED|PERMISSION_DENIED|not authorized|ApiNotActivated|API_KEY/i.test(String((e as Error)?.message ?? e))) this.routesAvailable = false;
       }
     }
     for (const p of places) {
       if (out[p.id]) continue;
-      const d = distanceMeters(origin, p.location);
-      out[p.id] = { minutes: mode === 'WALKING' ? estimateWalkMinutes(d) : estimateDriveMinutes(d), estimated: true };
+      out[p.id] = { minutes: estimateMinutes(distanceMeters(origin, p.location), mode), estimated: true };
     }
     return out;
   }

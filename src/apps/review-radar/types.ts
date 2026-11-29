@@ -1,4 +1,4 @@
-import type { LatLng } from './geo';
+import type { LatLng, TravelMode } from './geo';
 import type { HoursPeriod } from './hours';
 
 export interface ReviewInfo {
@@ -87,7 +87,7 @@ export interface PlaceProvider {
   search(params: SearchParams): Promise<PlaceInfo[]>;
   findArea(query: string): Promise<Area | null>;
   fetchPlace(id: string): Promise<PlaceInfo>;
-  travel(origin: LatLng, places: PlaceInfo[], mode: 'WALKING' | 'DRIVING'): Promise<Record<string, TravelInfo>>;
+  travel(origin: LatLng, places: PlaceInfo[], mode: TravelMode): Promise<Record<string, TravelInfo>>;
 }
 
 export const PRICE_LABEL: Record<string, string> = {

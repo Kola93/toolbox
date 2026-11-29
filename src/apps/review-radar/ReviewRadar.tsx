@@ -10,6 +10,10 @@ import { friendlyError, GooglePlaceProvider, loadGoogleMaps, onMapsAuthFailure }
 import { buildMatchers, parseKeywords } from './keywords';
 import { DemoMapView, GoogleMapView, type Result } from './MapView';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, FEATURE_OPTIONS, priceSymbols, serverFiltersLoosened, type Filters } from './filters';
+import { areaDishes } from './dishes';
+import { MeetFair, DEFAULT_PEOPLE, EMPTY_MEET, type MeetState } from './MeetFair';
+import type { MeetPerson } from './meet';
+import { toneIcon } from './tone';
 import { FilterSheet, type Sort, SORT_OPTIONS } from './FilterSheet';
 import { PlaceCard } from './PlaceCard';
 import { PlaceDetails } from './PlaceDetails';
@@ -126,6 +130,8 @@ export default function ReviewRadar() {
   const [selectedId, setSelectedId] = useState<string>();
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [extraPlaces, setExtraPlaces] = useState<Record<string, PlaceInfo>>({});
+  const [meetPeople, setMeetPeople] = useStore<MeetPerson[]>(KEYS.meetPeople, DEFAULT_PEOPLE);
+  const [meet, setMeet] = useState<MeetState>(EMPTY_MEET);
 
   const matchers = useMemo(() => buildMatchers(searchedKeywords), [searchedKeywords]);
   const toResult = useCallback(
@@ -149,6 +155,7 @@ export default function ReviewRadar() {
     };
     return [...r].sort(by[sort]);
   }, [results, matchers, filters, sort]);
+  const topDishes = useMemo(() => areaDishes(shown.map((r) => r.place)), [shown]);
 
   const movedFrom = (b: Bounds, s: Bounds) => {
     const dx = Math.abs((b.east + b.west) / 2 - (s.east + s.west) / 2) / Math.max(1e-6, s.east - s.west);
@@ -325,6 +332,9 @@ export default function ReviewRadar() {
             Demo ✕
           </button>
         )}
+        <button className="chip small" onClick={() => navigate(`${BASE}/meet`)} aria-label="Meet Fair: find a fair meeting place for a group">
+          👥 Meet
+        </button>
         <button
           className="icon-btn"
           aria-label="Use my location"
@@ -458,7 +468,7 @@ export default function ReviewRadar() {
           needsSearch={needsSearch}
           onApply={(search) => {
             setShowFilters(false);
-            if (search) runSearch(form);
+            if (search && sub !== '/meet') runSearch(form);
           }}
           onReset={() => {
             setFilters(DEFAULT_FILTERS);
@@ -551,6 +561,58 @@ export default function ReviewRadar() {
                     </select>
                   </label>
                 </div>
+                {topDishes.length > 0 && (
+                  <details className="area-dishes">
+                    <summary>
+                      🍽️ <b>Top dishes in these results</b>{' '}
+                      <span className="muted small">
+                        {topDishes
+                          .slice(0, 3)
+                          .map((d) => d.dish)
+                          .join(', ')}
+                        …
+                      </span>
+                    </summary>
+                    <ul>
+                      {topDishes.map((d) => (
+                        <li key={d.dish}>
+                          <div className="row spread">
+                            <span>
+                              <b>{d.dish}</b>{' '}
+                              <span className="muted small">
+                                {d.places.length} place{d.places.length === 1 ? '' : 's'} · {toneIcon.positive}
+                                {d.positive} {toneIcon.negative}
+                                {d.negative}
+                              </span>
+                            </span>
+                            <button
+                              className="btn link small"
+                              disabled={!provider || loading}
+                              onClick={() => {
+                                const f = { ...form, keywords: d.dish };
+                                setForm(f);
+                                runSearch(f);
+                              }}
+                            >
+                              🔎 Search “{d.dish}”
+                            </button>
+                          </div>
+                          <div className="chips">
+                            {d.places.slice(0, 4).map(({ place, stat }) => (
+                              <button key={place.id} className="chip small" onClick={() => openPlace(place.id)}>
+                                {place.name}
+                                {stat.positive > 0 && ` ${toneIcon.positive}${stat.positive}`}
+                                {stat.negative > 0 && ` ${toneIcon.negative}${stat.negative}`}
+                                {stat.positive + stat.negative === 0 && ` ${toneIcon.neutral}`}
+                              </button>
+                            ))}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="muted small">Based on up to 5 recent reviews per place.</p>
+                  </details>
+                )}
                 {shown.map((r) => (
                   <PlaceCard
                     key={r.place.id}
@@ -583,7 +645,7 @@ export default function ReviewRadar() {
         )}
       </main>
 
-      {compareIds.length > 0 && !detailId && sub !== '/compare' && (
+      {compareIds.length > 0 && !detailId && sub !== '/compare' && sub !== '/meet' && (
         <div className="compare-tray">
           <button className="btn primary" onClick={() => navigate(`${BASE}/compare`)}>
             ⚖️ Compare ({compareIds.length}/{MAX_COMPARE})
@@ -623,6 +685,27 @@ export default function ReviewRadar() {
             <div className="center-msg">{detailError || 'Loading…'}</div>
           </div>
         ))}
+
+      {sub === '/meet' && provider && (
+        <MeetFair
+          provider={provider}
+          demo={demo}
+          userLoc={userLoc}
+          defaultWhat={form.what || 'café'}
+          defaultKeywords={form.keywords}
+          filters={filters}
+          people={meetPeople}
+          setPeople={setMeetPeople}
+          state={meet}
+          setState={setMeet}
+          onOpen={(p) => {
+            setExtraPlaces((x) => ({ ...x, [p.id]: p }));
+            openPlace(p.id);
+          }}
+          onEditFilters={() => setShowFilters(true)}
+          onClose={() => goBack(BASE)}
+        />
+      )}
 
       {sub === '/compare' && provider && (
         <Compare

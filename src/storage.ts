@@ -43,4 +43,7 @@ export const KEYS = {
   saved: 'reviewRadar.savedLists',
   history: 'reviewRadar.history',
   filters: 'reviewRadar.filters',
+  meetPeople: 'reviewRadar.meetPeople',
+  shelf: 'shelfMath.items',
+  shelfSettings: 'shelfMath.settings',
 } as const;

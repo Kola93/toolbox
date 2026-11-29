@@ -21,7 +21,15 @@ export interface MapViewProps {
   fitKey: number;
   /** Area explicitly searched ("Where?"); framed even when results are empty. */
   area?: Bounds;
+  /** Extra labelled markers (Meet Fair starting points), included when framing. */
+  people?: MapPerson[];
   recenterKey: number;
+}
+
+export interface MapPerson {
+  location: LatLng;
+  label: string;
+  title: string;
 }
 
 export function pinLabel(r: Result): string {
@@ -39,10 +47,11 @@ function pinElement(r: Result, selected: boolean): HTMLElement {
   return el;
 }
 
-export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, onBounds, onFitted, fitKey, area, recenterKey }: MapViewProps) {
+export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, onBounds, onFitted, fitKey, area, people, recenterKey }: MapViewProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
+  const peopleMarkersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const userMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const onBoundsRef = useRef(onBounds);
   const onSelectRef = useRef(onSelect);
@@ -106,10 +115,11 @@ export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, 
     if (!fitKey || !map) return;
     const view = map.getBounds();
     let target: google.maps.LatLngBounds | google.maps.LatLngBoundsLiteral | undefined;
-    if (results.length) {
-      if (!area && view && results.every((r) => view.contains(r.place.location))) return;
+    const points = [...results.map((r) => r.place.location), ...(people ?? []).map((p) => p.location)];
+    if (points.length) {
+      if (!area && view && points.every((pt) => view.contains(pt))) return;
       const b = new google.maps.LatLngBounds();
-      results.forEach((r) => b.extend(r.place.location));
+      points.forEach((pt) => b.extend(pt));
       // Enforce a minimum span so a single result doesn't zoom in to street level.
       const c = b.getCenter();
       const min = 0.003;
@@ -125,6 +135,24 @@ export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, 
     map.fitBounds(target, { top: 50, left: 30, right: 30, bottom: 150 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { AdvancedMarkerElement } = (await google.maps.importLibrary('marker')) as google.maps.MarkerLibrary;
+      if (cancelled || !mapRef.current) return;
+      peopleMarkersRef.current.forEach((m) => (m.map = null));
+      peopleMarkersRef.current = (people ?? []).map((p) => {
+        const el = document.createElement('div');
+        el.className = 'pin pin-person';
+        el.textContent = p.label;
+        return new AdvancedMarkerElement({ map: mapRef.current, position: p.location, content: el, title: p.title, zIndex: 1500 });
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [people]);
 
   useEffect(() => {
     const r = results.find((x) => x.place.id === selectedId);
@@ -154,8 +182,17 @@ export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, 
 }
 
 // Simple schematic map for demo mode (no Google tiles).
-export function DemoMapView({ results, selectedId, onSelect, userLoc, center, onBounds }: MapViewProps) {
-  const span = 0.012;
+export function DemoMapView({ results, selectedId, onSelect, userLoc, center: baseCenter, onBounds, people }: MapViewProps) {
+  // With starting points (Meet Fair) the schematic map frames everyone; otherwise it shows a fixed area around the center.
+  const pts = people?.length ? [...people.map((p) => p.location), ...results.map((r) => r.place.location)] : [];
+  const center = pts.length
+    ? {
+        lat: (Math.max(...pts.map((p) => p.lat)) + Math.min(...pts.map((p) => p.lat))) / 2,
+        lng: (Math.max(...pts.map((p) => p.lng)) + Math.min(...pts.map((p) => p.lng))) / 2,
+      }
+    : baseCenter;
+  const fitSpan = pts.length ? Math.max(...pts.map((p) => Math.max(Math.abs(p.lat - center.lat), Math.abs(p.lng - center.lng)))) * 1.25 : 0;
+  const span = Math.max(0.012, fitSpan);
   const boxRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(1);
   useEffect(() => {
@@ -190,7 +227,16 @@ export function DemoMapView({ results, selectedId, onSelect, userLoc, center, on
           <path d="M0 90 L400 130" className="demo-road thin" vectorEffect="non-scaling-stroke" />
           <path d="M300 0 Q280 200 320 400" className="demo-river" vectorEffect="non-scaling-stroke" />
         </g>
-        {userLoc && <circle cx={x(userLoc.lng)} cy={y(userLoc.lat)} r={8} className="demo-user" />}
+        {userLoc && !people?.length && <circle cx={x(userLoc.lng)} cy={y(userLoc.lat)} r={8} className="demo-user" />}
+        {people?.map((p) => (
+          <g key={p.title} className="demo-person">
+            <title>{p.title}</title>
+            <rect x={x(p.location.lng) - 13} y={y(p.location.lat) - 13} width={26} height={26} rx={6} />
+            <text x={x(p.location.lng)} y={y(p.location.lat) + 4} textAnchor="middle">
+              {p.label}
+            </text>
+          </g>
+        ))}
         {results.map((r) => {
           const sel = r.place.id === selectedId;
           return (

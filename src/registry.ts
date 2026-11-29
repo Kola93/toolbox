@@ -17,4 +17,11 @@ export const MINI_APPS: MiniApp[] = [
     description: 'Find places whose reviews mention your keywords',
     component: lazy(() => import('./apps/review-radar/ReviewRadar')),
   },
+  {
+    id: 'shelf-math',
+    name: 'Shelf Math',
+    icon: '🛒',
+    description: 'Snap shelf labels and see what is really cheaper per kg, litre or item',
+    component: lazy(() => import('./apps/shelf-math/ShelfMath')),
+  },
 ];

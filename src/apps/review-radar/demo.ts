@@ -1,4 +1,4 @@
-import { distanceMeters, estimateDriveMinutes, estimateWalkMinutes, type LatLng } from './geo';
+import { distanceMeters, estimateMinutes, type LatLng, type TravelMode } from './geo';
 import type { HoursPeriod } from './hours';
 import { openStatus } from './hours';
 import type { Area, AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
@@ -188,11 +188,10 @@ export class DemoPlaceProvider implements PlaceProvider {
     return p;
   }
 
-  async travel(origin: LatLng, places: PlaceInfo[], mode: 'WALKING' | 'DRIVING'): Promise<Record<string, TravelInfo>> {
+  async travel(origin: LatLng, places: PlaceInfo[], mode: TravelMode): Promise<Record<string, TravelInfo>> {
     const out: Record<string, TravelInfo> = {};
     for (const p of places) {
-      const d = distanceMeters(origin, p.location);
-      out[p.id] = { minutes: mode === 'WALKING' ? estimateWalkMinutes(d) : estimateDriveMinutes(d), estimated: true };
+      out[p.id] = { minutes: estimateMinutes(distanceMeters(origin, p.location), mode), estimated: true };
     }
     return out;
   }

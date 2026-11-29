@@ -1,4 +1,5 @@
 import { STATUS_LABEL } from './analysis';
+import { praisedDishes } from './dishes';
 import { formatDistance, formatMinutes } from './geo';
 import { Highlight, Stars } from './Highlight';
 import { openStatus } from './hours';
@@ -53,6 +54,7 @@ interface CardProps {
 export function PlaceCard({ r, walk, selected, compact, inCompare, onOpen, onSelect, onToggleCompare }: CardProps) {
   const p = r.place;
   const first = r.analysis.mentions[0];
+  const praised = praisedDishes(p);
   return (
     <article
       className={`place-card${selected ? ' selected' : ''}${compact ? ' compact' : ''}`}
@@ -90,6 +92,18 @@ export function PlaceCard({ r, walk, selected, compact, inCompare, onOpen, onSel
         )}
       </div>
       <MatchBadge r={r} />
+      {praised.length > 0 && (
+        <div className="known-for small">
+          🍽️ Praised:{' '}
+          {praised.map((d, i) => (
+            <span key={d.dish}>
+              {i > 0 && ', '}
+              <b>{d.dish}</b> {toneIcon.positive}
+              {d.positive}
+            </span>
+          ))}
+        </div>
+      )}
       {first && (
         <p className="snippet">
           {first.source !== 'review' && <span className="muted">[{first.source === 'summary' ? 'Google summary' : 'Description'}] </span>}“

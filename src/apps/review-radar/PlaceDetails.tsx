@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { STATUS_LABEL } from './analysis';
+import { findDishes } from './dishes';
 import { formatDistance, formatMinutes, type LatLng } from './geo';
 import { Highlight, Stars } from './Highlight';
 import { findMatches, type Matcher } from './keywords';
@@ -75,6 +76,7 @@ export function PlaceDetails({ r, matchers, userLoc, provider, lists, onToggleSa
   };
 
   const hero = p.photos[0];
+  const dishes = useMemo(() => findDishes(p), [p]);
   const reviews = p.reviews.map((rv, i) => ({ rv, i, ranges: findMatches(rv.text, matchers) }));
   const shownReviews = onlyMatching ? reviews.filter((x) => x.ranges.length) : reviews;
 
@@ -212,6 +214,34 @@ export function PlaceDetails({ r, matchers, userLoc, provider, lists, onToggleSa
                   {m.source === 'review' ? `— ${p.reviews[m.reviewIndex!]?.author}, ${p.reviews[m.reviewIndex!]?.rating ?? '?'}★` : m.source === 'summary' ? '— Google review summary' : '— Description'}
                 </cite>
               </blockquote>
+            ))}
+          </section>
+        )}
+
+        {dishes.length > 0 && (
+          <section className="section">
+            <h2>🍽️ Dishes &amp; drinks in reviews</h2>
+            <p className="muted small">From the {p.reviews.length} latest reviews Google shares. Tap a dish to read what people said.</p>
+            {dishes.map((d) => (
+              <details key={d.dish} className="dish">
+                <summary>
+                  <b>{d.dish}</b>
+                  <span className="muted small">
+                    {' '}
+                    · {d.reviews} review{d.reviews === 1 ? '' : 's'} · {toneIcon.positive}
+                    {d.positive} {toneIcon.negative}
+                    {d.negative}
+                  </span>
+                </summary>
+                {d.quotes.map((q, i) => (
+                  <blockquote key={i} className={`mention tone-${q.tone}`}>
+                    <span aria-label={q.tone}>{toneIcon[q.tone]}</span> <Highlight text={q.snippet.text} ranges={q.snippet.ranges} />
+                    <cite>
+                      — {p.reviews[q.reviewIndex]?.author}, {p.reviews[q.reviewIndex]?.rating ?? '?'}★
+                    </cite>
+                  </blockquote>
+                ))}
+              </details>
             ))}
           </section>
         )}

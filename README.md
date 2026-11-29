@@ -31,6 +31,17 @@ A map search that finds places whose **reviews mention your keywords**, e.g. `gl
 - **Where?:** type a city, neighbourhood or address to search there; leave it empty to search the visible map. The map frames the results, not your own location.
 - **Filters:** a filter sheet with sort, minimum rating, price levels, minimum review count, distance from you, open now, hide closed places, must-have features (vegetarian, outdoor seating, dogs, kids, accessible entrance and more), confirmed-only / all-keywords, search scope and wide scan. Filters apply instantly and are remembered; active ones show as removable chips.
 - **Demo mode** with sample places to try everything without an API key.
+- **🍽️ Dish Radar:** finds dishes and drinks mentioned in reviews, with 👍/👎 per dish. Place details list every dish with quotes, cards show the most-praised dishes, and the List tab summarises the top dishes across results (tap 🔎 to search reviews for one). It uses reviews already loaded, so no extra Google requests.
+- **👥 Meet Fair:** enter 2–5 people with their own starting point and travel mode (walk, bike, transit, car). It searches around a fair middle point and ranks places by the longest trip and the difference between trips, showing everyone's travel time. Review keywords and filters apply. It uses 1 place search plus travel times for up to 10 places per person; starting points are saved only on the device.
+
+### 🛒 Shelf Math
+
+Snap shelf labels in a shop and see which product is really cheaper.
+
+- Reads the **price, size, multipack** ("6 x 330 ml") and **offers** ("3 for 2", "2 for €5", "1+1 free", "2nd half price", "-25%") from a photo; tap suggestions or correct anything it misread.
+- Ranks products **per kg, litre or item** (or per 100 g / 100 ml), including offers, and says how much more the others cost.
+- Cross-checks against the unit price printed on the label.
+- Text recognition runs **on the phone** ([Tesseract.js](https://github.com/naptha/tesseract.js)); photos are never uploaded. The first scan downloads the engine and English language data (~5 MB) from a CDN.
 
 ## Setup
 

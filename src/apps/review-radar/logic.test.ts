@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzePlace } from './analysis';
+import { areaDishes, findDishes } from './dishes';
+import { fairCenter, fairness } from './meet';
 import { openStatus, type HoursPeriod } from './hours';
 import { buildMatchers, findMatches, parseKeywords, snippetAround } from './keywords';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, serverFiltersLoosened } from './filters';
@@ -156,5 +158,45 @@ describe('filters', () => {
     expect(serverFiltersLoosened({ ...searched, minRating: 4.5, minReviews: 100 }, searched)).toBe(false);
     expect(serverFiltersLoosened({ ...searched, minRating: 0 }, searched)).toBe(true);
     expect(serverFiltersLoosened({ ...searched, prices: ['MODERATE', 'EXPENSIVE'] }, searched)).toBe(true);
+  });
+});
+
+describe('dish radar', () => {
+  const place = (id: string, reviews: [number, string][]): PlaceInfo => ({
+    id, name: id, location: { lat: 0, lng: 0 }, photos: [], attributes: [],
+    reviews: reviews.map(([rating, text]) => ({ author: 'a', rating, text })),
+  });
+
+  it('finds known and recommended dishes with one tone per review', () => {
+    const p = place('a', [
+      [5, 'Best carbonara ever, and the carbonara sauce was silky. Try the lamb shank!'],
+      [2, 'The carbonara was cold and bland.'],
+      [3, 'Good pizza, but the dessert was dry and disappointing.'],
+      [4, 'Had the pleasure of meeting the owner. Lovely tiramisu.'],
+    ]);
+    const d = Object.fromEntries(findDishes(p).map((x) => [x.dish, x]));
+    expect(d.carbonara).toMatchObject({ reviews: 2, positive: 1, negative: 1 });
+    expect(d['lamb shank']).toMatchObject({ reviews: 1, positive: 1 });
+    expect(d.tiramisu.positive).toBe(1);
+    expect(d.pizza).toMatchObject({ positive: 1, negative: 0 });
+    expect(Object.keys(d)).not.toContain('pleasure');
+  });
+
+  it('ranks dishes across places by how many places mention them', () => {
+    const top = areaDishes([place('a', [[5, 'Great ramen.']]), place('b', [[4, 'Ramen and gyoza were tasty.']])]);
+    expect(top[0]).toMatchObject({ dish: 'ramen', positive: 2 });
+    expect(top[0].places.map((x) => x.place.id)).toHaveLength(2);
+  });
+});
+
+describe('meet fair', () => {
+  it('pulls the center towards slower travellers and scores unequal trips worse', () => {
+    const c = fairCenter([
+      { loc: { lat: 0, lng: 0 }, mode: 'WALKING' },
+      { loc: { lat: 0, lng: 1 }, mode: 'DRIVING' },
+    ]);
+    expect(c.lng).toBeCloseTo(1 / 7, 5);
+    expect(fairness([20, 20]).score).toBeLessThan(fairness([5, 25]).score);
+    expect(fairness([10, 18, 14])).toMatchObject({ max: 18, min: 10, spread: 8, total: 42 });
   });
 });

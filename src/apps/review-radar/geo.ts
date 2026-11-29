@@ -32,3 +32,21 @@ export function estimateWalkMinutes(straightMeters: number): number {
 export function estimateDriveMinutes(straightMeters: number): number {
   return (straightMeters * 1.4) / 500 + 2;
 }
+
+export type TravelMode = 'WALKING' | 'BICYCLING' | 'TRANSIT' | 'DRIVING';
+
+export const MODE_ICON: Record<TravelMode, string> = { WALKING: '🚶', BICYCLING: '🚲', TRANSIT: '🚆', DRIVING: '🚗' };
+
+// Rough city speeds; transit includes ~8 min for walking to the stop and waiting.
+export function estimateMinutes(straightMeters: number, mode: TravelMode): number {
+  switch (mode) {
+    case 'WALKING':
+      return estimateWalkMinutes(straightMeters);
+    case 'BICYCLING':
+      return (straightMeters * 1.3) / 250;
+    case 'TRANSIT':
+      return (straightMeters * 1.3) / 330 + 8;
+    case 'DRIVING':
+      return estimateDriveMinutes(straightMeters);
+  }
+}
