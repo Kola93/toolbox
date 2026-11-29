@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { beep, vibrate } from './audio';
+import { Demo } from './Demo';
 import { BY_ID } from './exercises';
 import { clock, estimateKcal, formatDuration, type Feel, type Step, type Workout } from './plan';
 
@@ -203,9 +204,9 @@ export function Player({ workout, weightKg, sound, onDone, onExit }: Props) {
             <circle cx="100" cy="100" r={R} className="ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 100 100)" />
           </svg>
           <div className="bb-ring-text">
-            <span className="bb-icon" aria-hidden>
-              {ex?.icon}
-            </span>
+            <div className="bb-ring-demo">
+              <Demo id={showId} play={!paused} label={false} />
+            </div>
             <span className="bb-time">{Math.ceil(remaining)}</span>
           </div>
         </div>

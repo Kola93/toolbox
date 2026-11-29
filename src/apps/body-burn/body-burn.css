@@ -611,3 +611,80 @@
     color: #1c0d00;
   }
 }
+
+/* Exercise demonstrations */
+.fig {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.fig polyline {
+  fill: none;
+  stroke: var(--fig, var(--burn));
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fig .fig-torso {
+  stroke-width: 10;
+}
+.fig .fig-far polyline {
+  opacity: 0.4;
+}
+.fig .fig-head {
+  fill: var(--fig, var(--burn));
+}
+.fig .fig-floor {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.fig .fig-shadow {
+  fill: var(--fg);
+  opacity: 0.08;
+}
+.fig .fig-wall {
+  fill: var(--muted);
+  opacity: 0.35;
+}
+.fig-emoji {
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+}
+.bb-demo {
+  height: 230px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px 12px 4px;
+  position: relative;
+  cursor: pointer;
+}
+.bb-demo-ctl {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+.bb-move .mthumb {
+  width: 52px;
+  height: 42px;
+  flex-shrink: 0;
+  --fig: var(--fg);
+}
+.bb-video {
+  justify-content: center;
+}.bb-ring-demo {
+  width: 64%;
+  height: 50%;
+  margin-top: 6%;
+  --fig: var(--phase);
+}
+.bb-ring-text .bb-time {
+  font-size: 2.8rem;
+}
+.bb-ring {
+  width: min(78vw, 300px);
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Demo } from './Demo';
 import { BY_ID, CATEGORY_LABEL, EXERCISES, type Category, type Exercise } from './exercises';
 
 const CATS: (Category | 'all')[] = ['all', 'cardio', 'lower', 'upper', 'core', 'warmup', 'stretch'];
@@ -30,8 +31,8 @@ export function Moves({ onOpen }: { onOpen: (id: string) => void }) {
       <div className="bb-move-list">
         {list.map((e) => (
           <button key={e.id} className="bb-move" onClick={() => onOpen(e.id)}>
-            <span className="mi" aria-hidden>
-              {e.icon}
+            <span className="mthumb" aria-hidden>
+              <Demo id={e.id} play={false} label={false} />
             </span>
             <span className="grow">
               <b>{e.name}</b>
@@ -50,6 +51,9 @@ export function Moves({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 export function MoveDetail({ ex, onOpen, onTry, onClose }: { ex: Exercise; onOpen: (id: string) => void; onTry: (e: Exercise) => void; onClose: () => void }) {
+  const [playing, setPlaying] = useState(true);
+  const [slow, setSlow] = useState(false);
+  const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} exercise proper form`)}`;
   const alt = (id: string | undefined, label: string) => {
     const a = id ? BY_ID[id] : undefined;
     return a ? (
@@ -67,8 +71,30 @@ export function MoveDetail({ ex, onOpen, onTry, onClose }: { ex: Exercise; onOpe
         <h1 className="ellipsis">{ex.name}</h1>
       </header>
       <div className="overlay-body bb-pane">
-        <div className="bb-move-hero" aria-hidden>
-          {ex.icon}
+        <div className="bb-demo" onClick={() => setPlaying(!playing)}>
+          <Demo id={ex.id} play={playing} speed={slow ? 0.4 : 1} />
+          <div className="bb-demo-ctl">
+            <button
+              className={`chip small${slow ? ' on' : ''}`}
+              aria-pressed={slow}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSlow(!slow);
+              }}
+            >
+              🐢 Slow
+            </button>
+            <button
+              className="chip small"
+              aria-label={playing ? 'Pause demonstration' : 'Play demonstration'}
+              onClick={(e) => {
+                e.stopPropagation();
+                setPlaying(!playing);
+              }}
+            >
+              {playing ? '⏸' : '▶'}
+            </button>
+          </div>
         </div>
         <div className="bb-chips center">
           <span className="chip static">{CATEGORY_LABEL[ex.category]}</span>
@@ -97,6 +123,9 @@ export function MoveDetail({ ex, onOpen, onTry, onClose }: { ex: Exercise; onOpe
             </div>
           </section>
         )}
+        <a className="btn bb-video" href={video} target="_blank" rel="noopener noreferrer">
+          🎬 Watch video examples on YouTube
+        </a>
         <button className="btn primary bb-start" onClick={() => onTry(ex)}>
           ▶ Practise: 3 × 30 s
         </button>
