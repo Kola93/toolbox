@@ -1,6 +1,6 @@
 import type { LatLng } from './geo';
 import { distanceMeters, estimateDriveMinutes, estimateWalkMinutes } from './geo';
-import type { AttributeGroup, AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
+import type { Area, AttributeGroup, AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
 
 let loading: Promise<void> | null = null;
 let authFailed = false;
@@ -238,6 +238,22 @@ export class GooglePlaceProvider implements PlaceProvider {
     const byId = new Map<string, PlaceInfo>();
     for (const r of results) for (const p of r.places) if (!byId.has(p.id)) byId.set(p.id, toPlaceInfo(p));
     return [...byId.values()];
+  }
+
+  async findArea(query: string): Promise<Area | null> {
+    const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
+    const { places } = await Place.searchByText({ textQuery: query, fields: ['displayName', 'location', 'viewport'], maxResultCount: 1 });
+    const p = places[0];
+    if (!p?.location) return null;
+    const center = { lat: p.location.lat(), lng: p.location.lng() };
+    // Small places (a street or venue) get a ~1.5 km box so the search still covers the surroundings.
+    const d = 0.007;
+    const v = p.viewport?.toJSON();
+    const bounds =
+      v && v.north - v.south > 2 * d
+        ? v
+        : { north: center.lat + d, south: center.lat - d, east: center.lng + d * 1.5, west: center.lng - d * 1.5 };
+    return { name: p.displayName ?? query, center, bounds };
   }
 
   async fetchPlace(id: string): Promise<PlaceInfo> {

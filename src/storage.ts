@@ -42,4 +42,5 @@ export const KEYS = {
   demo: 'toolbox.demoMode',
   saved: 'reviewRadar.savedLists',
   history: 'reviewRadar.history',
+  filters: 'reviewRadar.filters',
 } as const;

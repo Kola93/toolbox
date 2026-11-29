@@ -5,39 +5,36 @@ import { useHashPath } from '../../useHashPath';
 import { analyzePlace } from './analysis';
 import { Compare } from './Compare';
 import { DemoPlaceProvider } from './demo';
-import { distanceMeters, estimateWalkMinutes, type LatLng } from './geo';
+import { distanceMeters, estimateWalkMinutes, formatDistance, type LatLng } from './geo';
 import { friendlyError, GooglePlaceProvider, loadGoogleMaps, onMapsAuthFailure } from './google';
 import { buildMatchers, parseKeywords } from './keywords';
 import { DemoMapView, GoogleMapView, type Result } from './MapView';
+import { activeFilterCount, applyFilters, DEFAULT_FILTERS, FEATURE_OPTIONS, priceSymbols, serverFiltersLoosened, type Filters } from './filters';
+import { FilterSheet, type Sort, SORT_OPTIONS } from './FilterSheet';
 import { PlaceCard } from './PlaceCard';
 import { PlaceDetails } from './PlaceDetails';
 import { DEFAULT_LISTS, newListId, toggleInList, type SavedList } from './saved';
 import { HistoryView, SavedView, type HistoryEntry } from './SavedHistory';
-import type { Bounds, PlaceInfo, PlaceProvider } from './types';
+import type { Area, Bounds, PlaceInfo, PlaceProvider } from './types';
 import './review-radar.css';
 
 const BASE = '/app/review-radar';
 const FALLBACK_CENTER: LatLng = { lat: 51.5072, lng: -0.1276 };
-const PRICE_LEVELS = ['INEXPENSIVE', 'MODERATE', 'EXPENSIVE', 'VERY_EXPENSIVE'];
-const RATING_STEPS = [0, 3.5, 4, 4.5];
 const KEYWORD_SUGGESTIONS = ['gluten free', 'vegan', 'quiet', 'wifi', 'dog friendly', 'kids', 'parking', 'live music', 'view', 'cheap'];
 const MAX_COMPARE = 3;
 const MAX_HISTORY = 30;
 
 type Tab = 'map' | 'list' | 'saved' | 'history';
-type Sort = 'match' | 'mentions' | 'rating' | 'count' | 'distance';
 
 interface Form {
   what: string;
   keywords: string;
-  openNow: boolean;
-  minRating: number;
-  maxPrice: number;
+  where: string;
   areaOnly: boolean;
   wide: boolean;
 }
 
-const DEFAULT_FORM: Form = { what: 'restaurant', keywords: '', openNow: false, minRating: 0, maxPrice: 0, areaOnly: true, wide: false };
+const DEFAULT_FORM: Form = { what: 'restaurant', keywords: '', where: '', areaOnly: true, wide: false };
 
 export default function ReviewRadar() {
   const [apiKey] = useStore(KEYS.apiKey, '');
@@ -108,8 +105,13 @@ export default function ReviewRadar() {
 
   const [form, setForm] = useState<Form>(DEFAULT_FORM);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const [matchAll, setMatchAll] = useState(false);
-  const [confirmedOnly, setConfirmedOnly] = useState(false);
+  const [storedFilters, setFilters] = useStore<Filters>(KEYS.filters, DEFAULT_FILTERS);
+  const filters = useMemo(() => ({ ...DEFAULT_FILTERS, ...storedFilters }), [storedFilters]);
+  const [searchedFilters, setSearchedFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [searchedScope, setSearchedScope] = useState({ areaOnly: DEFAULT_FORM.areaOnly, wide: DEFAULT_FORM.wide });
+  const [showFilters, setShowFilters] = useState(false);
+  const [area, setArea] = useState<Bounds>();
+  const areaCache = useRef(new Map<string, Area | null>());
   const boundsRef = useRef<Bounds | undefined>(undefined);
   const searchedBoundsRef = useRef<Bounds | undefined>(undefined);
   const [moved, setMoved] = useState(false);
@@ -137,60 +139,99 @@ export default function ReviewRadar() {
   const results = useMemo(() => places.map(toResult), [places, toResult]);
 
   const shown = useMemo(() => {
-    let r = results;
-    if (matchers.length > 1 && matchAll) r = r.filter((x) => x.analysis.coversAll);
-    if (matchers.length && confirmedOnly) r = r.filter((x) => x.analysis.status === 'confirmed' || x.analysis.status === 'summary');
+    const r = applyFilters(results, filters, matchers.length);
     const by: Record<Sort, (a: Result, b: Result) => number> = {
       match: (a, b) => b.analysis.score - a.analysis.score,
       mentions: (a, b) => b.analysis.reviewHits - a.analysis.reviewHits || b.analysis.score - a.analysis.score,
-      rating: (a, b) => (b.place.rating ?? 0) - (a.place.rating ?? 0),
+      rating: (a, b) => (b.place.rating ?? 0) - (a.place.rating ?? 0) || (b.place.ratingCount ?? 0) - (a.place.ratingCount ?? 0),
       count: (a, b) => (b.place.ratingCount ?? 0) - (a.place.ratingCount ?? 0),
       distance: (a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity),
     };
     return [...r].sort(by[sort]);
-  }, [results, matchers, matchAll, confirmedOnly, sort]);
+  }, [results, matchers, filters, sort]);
 
+  const movedFrom = (b: Bounds, s: Bounds) => {
+    const dx = Math.abs((b.east + b.west) / 2 - (s.east + s.west) / 2) / Math.max(1e-6, s.east - s.west);
+    const dy = Math.abs((b.north + b.south) / 2 - (s.north + s.south) / 2) / Math.max(1e-6, s.north - s.south);
+    const zoom = Math.abs((b.north - b.south) / Math.max(1e-6, s.north - s.south) - 1);
+    return dx > 0.25 || dy > 0.25 || zoom > 0.4;
+  };
   const onBounds = useCallback((b: Bounds) => {
     boundsRef.current = b;
     const s = searchedBoundsRef.current;
-    if (s) {
-      const dx = Math.abs((b.east + b.west) / 2 - (s.east + s.west) / 2) / Math.max(1e-6, s.east - s.west);
-      const dy = Math.abs((b.north + b.south) / 2 - (s.north + s.south) / 2) / Math.max(1e-6, s.north - s.south);
-      const zoom = Math.abs((b.north - b.south) / Math.max(1e-6, s.north - s.south) - 1);
-      setMoved(dx > 0.25 || dy > 0.25 || zoom > 0.4);
-    }
+    if (s) setMoved(movedFrom(b, s));
+  }, []);
+  // The map re-framed itself around the results; treat that view as the searched one.
+  const onFitted = useCallback((b: Bounds) => {
+    boundsRef.current = b;
+    searchedBoundsRef.current = b;
+    setMoved(false);
   }, []);
 
-  const runSearch = async (f: Form, bounds = boundsRef.current) => {
+  const resolveArea = async (query: string): Promise<Area | null> => {
+    const k = query.trim().toLowerCase();
+    if (!areaCache.current.has(k)) areaCache.current.set(k, await provider!.findArea(query.trim()));
+    return areaCache.current.get(k) ?? null;
+  };
+
+  const runSearch = async (f: Form, bounds = boundsRef.current, flt: Filters = filters) => {
     if (!provider) return;
     const keywords = parseKeywords(f.keywords);
     setLoading(true);
     setError('');
     hasSearched.current = true;
     try {
+      let target: Area | null = null;
+      if (f.where.trim()) {
+        target = await resolveArea(f.where);
+        if (!target) {
+          setError(`Couldn't find “${f.where.trim()}”. Try a city, neighbourhood or address.`);
+          return;
+        }
+        bounds = target.bounds;
+        setCenter(target.center);
+      }
       const found = await provider.search({
         what: f.what,
         keywords,
         bounds,
         areaOnly: f.areaOnly,
-        openNow: f.openNow,
-        minRating: f.minRating,
-        priceLevels: f.maxPrice ? PRICE_LEVELS.slice(0, f.maxPrice) : [],
+        openNow: flt.openNow,
+        minRating: flt.minRating,
+        priceLevels: flt.prices,
         wide: f.wide,
       });
       setPlaces(found);
       setSearchedKeywords(keywords);
+      setSearchedFilters(flt);
+      setSearchedScope({ areaOnly: f.areaOnly, wide: f.wide });
       setSelectedId(undefined);
+      // Frame the searched area when it isn't the current view (a "Where?" place or a history entry).
+      setArea(target?.bounds ?? (bounds !== boundsRef.current ? bounds : undefined));
       setFitKey((k) => k + 1);
       searchedBoundsRef.current = bounds;
       setMoved(false);
-      if (found.length === 0) setError(f.areaOnly ? 'No places found in this map area. Zoom out or turn off “This area only”.' : 'No places found.');
+      if (found.length === 0)
+        setError(f.areaOnly ? 'No places found in this area. Zoom out, try another “Where?”, or turn off “Only inside the visible map area” in Filters.' : 'No places found.');
       const m = buildMatchers(keywords);
       const confirmedCount = found.filter((p) => analyzePlace(p, m).status === 'confirmed').length;
       setHistory((h) =>
         [
-          { id: Date.now().toString(36), at: new Date().toISOString(), ...f, bounds, resultCount: found.length, confirmedCount },
-          ...h.filter((x) => !(x.what === f.what && x.keywords === f.keywords)),
+          {
+            id: Date.now().toString(36),
+            at: new Date().toISOString(),
+            what: f.what,
+            keywords: f.keywords,
+            where: target?.name,
+            areaOnly: f.areaOnly,
+            openNow: flt.openNow,
+            minRating: flt.minRating,
+            filters: flt,
+            bounds,
+            resultCount: found.length,
+            confirmedCount,
+          },
+          ...h.filter((x) => !(x.what === f.what && x.keywords === f.keywords && (x.where ?? '') === (target?.name ?? ''))),
         ].slice(0, MAX_HISTORY),
       );
     } catch (e) {
@@ -198,6 +239,12 @@ export default function ReviewRadar() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const searchHere = () => {
+    const f = { ...form, where: '' };
+    setForm(f);
+    runSearch(f);
   };
 
   const selectOnMap = (id: string) => {
@@ -249,10 +296,22 @@ export default function ReviewRadar() {
     );
   }
 
-  const ratingLabel = form.minRating ? `★ ${form.minRating}+` : '★ Any';
-  const priceLabel = form.maxPrice ? `≤ ${'€'.repeat(form.maxPrice)}` : '€ Any';
   const confirmed = results.filter((r) => r.analysis.status === 'confirmed').length;
   const MapComp = demo ? DemoMapView : GoogleMapView;
+  const filterCount = activeFilterCount(filters);
+  const needsSearch =
+    places.length > 0 &&
+    (serverFiltersLoosened(filters, searchedFilters) || searchedScope.areaOnly !== form.areaOnly || searchedScope.wide !== form.wide);
+  const hiddenByFilters = results.length - shown.length;
+  const featureIcon = (label: string) => FEATURE_OPTIONS.find((x) => x.label === label)?.icon ?? '';
+  const activeChips: { key: string; label: string; clear: Partial<Filters> }[] = [
+    ...(filters.minReviews ? [{ key: 'rev', label: `${filters.minReviews}+ reviews`, clear: { minReviews: 0 } }] : []),
+    ...(filters.maxDistance ? [{ key: 'dist', label: `≤ ${formatDistance(filters.maxDistance)}`, clear: { maxDistance: 0 } }] : []),
+    ...filters.features.map((x) => ({ key: x, label: `${featureIcon(x)} ${x}`, clear: { features: filters.features.filter((y) => y !== x) } })),
+    ...(!filters.hideClosed ? [{ key: 'closed', label: 'Incl. closed', clear: { hideClosed: true } }] : []),
+    ...(filters.confirmedOnly && matchers.length ? [{ key: 'conf', label: '✔ Confirmed', clear: { confirmedOnly: false } }] : []),
+    ...(filters.matchAll && matchers.length > 1 ? [{ key: 'all', label: 'All keywords', clear: { matchAll: false } }] : []),
+  ];
 
   return (
     <div className="rr">
@@ -266,7 +325,14 @@ export default function ReviewRadar() {
             Demo ✕
           </button>
         )}
-        <button className="icon-btn" aria-label="Use my location" onClick={() => locate(true)}>
+        <button
+          className="icon-btn"
+          aria-label="Use my location"
+          onClick={() => {
+            set('where', '');
+            locate(true);
+          }}
+        >
           📍
         </button>
       </header>
@@ -295,6 +361,21 @@ export default function ReviewRadar() {
           onChange={(e) => set('keywords', e.target.value)}
           enterKeyHint="search"
         />
+        <div className="where">
+          <input
+            className="input"
+            aria-label="Where? City, neighbourhood or address. Leave empty to search the visible map"
+            placeholder="📍 Where? (empty = visible map)"
+            value={form.where}
+            onChange={(e) => set('where', e.target.value)}
+            enterKeyHint="search"
+          />
+          {form.where && (
+            <button type="button" className="icon-btn small clear" aria-label="Clear where" onClick={() => set('where', '')}>
+              ✕
+            </button>
+          )}
+        </div>
         <button className="btn primary" type="submit" disabled={!provider || loading}>
           {loading ? '…' : '🔎'}
         </button>
@@ -318,40 +399,73 @@ export default function ReviewRadar() {
         </div>
       )}
       <div className="chips scroll filters">
-        <button className={`chip${form.openNow ? ' on' : ''}`} aria-pressed={form.openNow} onClick={() => set('openNow', !form.openNow)}>
+        <button className={`chip filter-btn${filterCount ? ' on' : ''}`} onClick={() => setShowFilters(true)} aria-label={`Filters, ${filterCount} active`}>
+          ⚙️ Filters{filterCount ? ` · ${filterCount}` : ''}
+        </button>
+        <button className={`chip${filters.openNow ? ' on' : ''}`} aria-pressed={filters.openNow} onClick={() => setFilters({ ...filters, openNow: !filters.openNow })}>
           🕒 Open now
         </button>
-        <button
-          className={`chip${form.minRating ? ' on' : ''}`}
-          onClick={() => set('minRating', RATING_STEPS[(RATING_STEPS.indexOf(form.minRating) + 1) % RATING_STEPS.length])}
-        >
-          {ratingLabel}
+        <button className={`chip${filters.minRating ? ' on' : ''}`} aria-pressed={filters.minRating >= 4} onClick={() => setFilters({ ...filters, minRating: filters.minRating ? 0 : 4 })}>
+          ★ {filters.minRating || 4}+
         </button>
-        <button className={`chip${form.maxPrice ? ' on' : ''}`} onClick={() => set('maxPrice', (form.maxPrice + 1) % 5)}>
-          {priceLabel}
-        </button>
-        <button className={`chip${form.areaOnly ? ' on' : ''}`} aria-pressed={form.areaOnly} onClick={() => set('areaOnly', !form.areaOnly)}>
-          🔲 This area only
-        </button>
-        {matchers.length > 0 && (
-          <button className={`chip${confirmedOnly ? ' on' : ''}`} aria-pressed={confirmedOnly} onClick={() => setConfirmedOnly(!confirmedOnly)}>
-            ✔ Confirmed only
+        {filters.prices.length > 0 && (
+          <button className="chip on" onClick={() => setFilters({ ...filters, prices: [] })} aria-label="Clear price filter">
+            {filters.prices.map(priceSymbols).join(' / ')} ✕
           </button>
         )}
-        {matchers.length > 1 && (
-          <button className={`chip${matchAll ? ' on' : ''}`} aria-pressed={matchAll} onClick={() => setMatchAll(!matchAll)}>
-            All keywords
+        {activeChips.map((c) => (
+          <button key={c.key} className="chip on" onClick={() => setFilters({ ...filters, ...c.clear })} aria-label={`Remove filter ${c.label}`}>
+            {c.label} ✕
+          </button>
+        ))}
+        {filterCount === 0 && (
+          <button className="chip ghost" onClick={() => setShowFilters(true)}>
+            € Price · 💬 Reviews · 🌿 Features…
           </button>
         )}
-        <button
-          className={`chip${form.wide ? ' on' : ''}`}
-          aria-pressed={form.wide}
-          onClick={() => set('wide', !form.wide)}
-          title="Also searches without the keyword and checks reviews of those places (2 API calls)"
-        >
-          🔭 Wide scan
-        </button>
       </div>
+      {(hiddenByFilters > 0 || needsSearch) && (
+        <div className="filter-note small">
+          {hiddenByFilters > 0 && (
+            <span>
+              {hiddenByFilters} of {results.length} hidden by filters{' '}
+              <button className="btn link" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                Clear
+              </button>
+            </span>
+          )}
+          {needsSearch && (
+            <button className="btn link" onClick={() => runSearch(form)} disabled={loading}>
+              🔄 Search again for more matches
+            </button>
+          )}
+        </div>
+      )}
+      {showFilters && (
+        <FilterSheet
+          filters={filters}
+          setFilters={setFilters}
+          sort={sort}
+          setSort={setSort}
+          areaOnly={form.areaOnly}
+          setAreaOnly={(v) => set('areaOnly', v)}
+          wide={form.wide}
+          setWide={(v) => set('wide', v)}
+          keywordCount={matchers.length || parseKeywords(form.keywords).length}
+          hasUserLoc={!!userLoc}
+          hasResults={places.length > 0}
+          matchCount={shown.length}
+          needsSearch={needsSearch}
+          onApply={(search) => {
+            setShowFilters(false);
+            if (search) runSearch(form);
+          }}
+          onReset={() => {
+            setFilters(DEFAULT_FILTERS);
+            setSort('match');
+          }}
+        />
+      )}
 
       <nav className="tabs" role="tablist">
         {(
@@ -385,14 +499,16 @@ export default function ReviewRadar() {
               userLoc={userLoc}
               center={center}
               onBounds={onBounds}
+              onFitted={onFitted}
               fitKey={fitKey}
+              area={area}
               recenterKey={recenterKey}
             />
           ) : (
             <div className="center-msg">{mapsState === 'error' ? '⚠️ Map unavailable' : 'Loading map…'}</div>
           )}
           {moved && provider && (
-            <button className="btn floating top" onClick={() => runSearch(form)} disabled={loading}>
+            <button className="btn floating top" onClick={searchHere} disabled={loading}>
               🔄 Search this area
             </button>
           )}
@@ -427,13 +543,11 @@ export default function ReviewRadar() {
                   <label className="small">
                     Sort{' '}
                     <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                      <option value="match">Best match</option>
-                      <option value="mentions">Most mentions</option>
-                      <option value="rating">Rating</option>
-                      <option value="count">Most reviewed</option>
-                      <option value="distance" disabled={!userLoc}>
-                        Distance
-                      </option>
+                      {SORT_OPTIONS.map(([s, label]) => (
+                        <option key={s} value={s} disabled={s === 'distance' && !userLoc}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 </div>
@@ -457,10 +571,13 @@ export default function ReviewRadar() {
             history={history}
             onClear={() => setHistory([])}
             onRun={(h) => {
-              const f: Form = { what: h.what, keywords: h.keywords, openNow: h.openNow, minRating: h.minRating, maxPrice: h.maxPrice, areaOnly: h.areaOnly, wide: false };
+              const f: Form = { what: h.what, keywords: h.keywords, where: '', areaOnly: h.areaOnly, wide: false };
+              const flt: Filters = h.filters ? { ...DEFAULT_FILTERS, ...h.filters } : { ...filters, openNow: h.openNow, minRating: h.minRating };
               setForm(f);
+              setFilters(flt);
               setTab('map');
-              runSearch(f, h.bounds);
+              setCenter(h.bounds ? { lat: (h.bounds.north + h.bounds.south) / 2, lng: (h.bounds.east + h.bounds.west) / 2 } : centerRef.current);
+              runSearch(f, h.bounds, flt);
             }}
           />
         )}

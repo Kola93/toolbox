@@ -76,9 +76,16 @@ export interface TravelInfo {
   estimated: boolean;
 }
 
+export interface Area {
+  name: string;
+  center: LatLng;
+  bounds: Bounds;
+}
+
 export interface PlaceProvider {
   readonly kind: 'google' | 'demo';
   search(params: SearchParams): Promise<PlaceInfo[]>;
+  findArea(query: string): Promise<Area | null>;
   fetchPlace(id: string): Promise<PlaceInfo>;
   travel(origin: LatLng, places: PlaceInfo[], mode: 'WALKING' | 'DRIVING'): Promise<Record<string, TravelInfo>>;
 }

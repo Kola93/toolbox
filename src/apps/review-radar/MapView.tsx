@@ -16,7 +16,11 @@ export interface MapViewProps {
   userLoc?: LatLng | null;
   center: LatLng;
   onBounds: (b: Bounds) => void;
+  /** Called with the new view after the map auto-frames search results. */
+  onFitted: (b: Bounds) => void;
   fitKey: number;
+  /** Area explicitly searched ("Where?"); framed even when results are empty. */
+  area?: Bounds;
   recenterKey: number;
 }
 
@@ -35,15 +39,17 @@ function pinElement(r: Result, selected: boolean): HTMLElement {
   return el;
 }
 
-export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, onBounds, fitKey, recenterKey }: MapViewProps) {
+export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, onBounds, onFitted, fitKey, area, recenterKey }: MapViewProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const userMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const onBoundsRef = useRef(onBounds);
   const onSelectRef = useRef(onSelect);
+  const onFittedRef = useRef(onFitted);
   onBoundsRef.current = onBounds;
   onSelectRef.current = onSelect;
+  onFittedRef.current = onFitted;
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return;
@@ -93,13 +99,30 @@ export function GoogleMapView({ results, selectedId, onSelect, userLoc, center, 
     };
   }, [results, selectedId]);
 
+  // After a search, frame the results (never the user's own location, which may be far away).
+  // If every result is already visible and no new area was requested, keep the current view.
   useEffect(() => {
     const map = mapRef.current;
-    if (!fitKey || !map || results.length === 0) return;
-    const b = new google.maps.LatLngBounds();
-    results.forEach((r) => b.extend(r.place.location));
-    if (userLoc) b.extend(userLoc);
-    map.fitBounds(b, 60);
+    if (!fitKey || !map) return;
+    const view = map.getBounds();
+    let target: google.maps.LatLngBounds | google.maps.LatLngBoundsLiteral | undefined;
+    if (results.length) {
+      if (!area && view && results.every((r) => view.contains(r.place.location))) return;
+      const b = new google.maps.LatLngBounds();
+      results.forEach((r) => b.extend(r.place.location));
+      // Enforce a minimum span so a single result doesn't zoom in to street level.
+      const c = b.getCenter();
+      const min = 0.003;
+      b.extend({ lat: c.lat() + min, lng: c.lng() + min });
+      b.extend({ lat: c.lat() - min, lng: c.lng() - min });
+      target = b;
+    } else if (area) target = area;
+    if (!target) return;
+    google.maps.event.addListenerOnce(map, 'idle', () => {
+      const nb = map.getBounds();
+      if (nb) onFittedRef.current(nb.toJSON());
+    });
+    map.fitBounds(target, { top: 50, left: 30, right: 30, bottom: 150 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 

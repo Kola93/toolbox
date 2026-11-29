@@ -28,7 +28,8 @@ A map search that finds places whose **reviews mention your keywords**, e.g. `gl
 - **Walking and driving time** (Google Routes when available, otherwise estimates).
 - **Compare** up to 3 places side by side (🏆 marks the best value).
 - **Saved lists** and **search history** (stored on the device).
-- **Filters:** open now, minimum rating, maximum price, this area only, confirmed only, all keywords, and wide scan (more results per search).
+- **Where?:** type a city, neighbourhood or address to search there; leave it empty to search the visible map. The map frames the results, not your own location.
+- **Filters:** a filter sheet with sort, minimum rating, price levels, minimum review count, distance from you, open now, hide closed places, must-have features (vegetarian, outdoor seating, dogs, kids, accessible entrance and more), confirmed-only / all-keywords, search scope and wide scan. Filters apply instantly and are remembered; active ones show as removable chips.
 - **Demo mode** with sample places to try everything without an API key.
 
 ## Setup

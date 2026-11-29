@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { analyzePlace } from './analysis';
 import { openStatus, type HoursPeriod } from './hours';
 import { buildMatchers, findMatches, parseKeywords, snippetAround } from './keywords';
+import { activeFilterCount, applyFilters, DEFAULT_FILTERS, serverFiltersLoosened } from './filters';
+import type { Result } from './MapView';
 import { toneOf } from './tone';
 import type { PlaceInfo } from './types';
 
@@ -121,5 +123,38 @@ describe('analyzePlace', () => {
     expect(likely.status).toBe('likely');
     expect(confirmed.score).toBeGreaterThan(summary.score);
     expect(summary.score).toBeGreaterThan(likely.score);
+  });
+});
+
+describe('filters', () => {
+  const mk = (over: Partial<PlaceInfo>, distance?: number): Result => {
+    const place: PlaceInfo = { id: over.name ?? 'x', name: 'x', location: { lat: 0, lng: 0 }, reviews: [], photos: [], attributes: [], ...over };
+    return { place, analysis: analyzePlace(place, []), distance };
+  };
+  const names = (rs: Result[]) => rs.map((r) => r.place.name);
+
+  it('combines rating, price, review count, distance and required features', () => {
+    const veg = { label: 'Vegetarian', icon: '', value: true, group: 'Food & drink' as const };
+    const rs = [
+      mk({ name: 'ok', rating: 4.5, ratingCount: 300, priceLevel: 'MODERATE', attributes: [veg] }, 400),
+      mk({ name: 'lowRated', rating: 3.9, ratingCount: 300, priceLevel: 'MODERATE', attributes: [veg] }, 400),
+      mk({ name: 'noPrice', rating: 4.5, ratingCount: 300, attributes: [veg] }, 400),
+      mk({ name: 'fewReviews', rating: 4.5, ratingCount: 5, priceLevel: 'MODERATE', attributes: [veg] }, 400),
+      mk({ name: 'far', rating: 4.5, ratingCount: 300, priceLevel: 'MODERATE', attributes: [veg] }, 3000),
+      mk({ name: 'vegFalse', rating: 4.5, ratingCount: 300, priceLevel: 'MODERATE', attributes: [{ ...veg, value: false }] }, 400),
+    ];
+    const f = { ...DEFAULT_FILTERS, minRating: 4, prices: ['MODERATE'], minReviews: 20, maxDistance: 1000, features: ['Vegetarian'] };
+    expect(names(applyFilters(rs, f, 0))).toEqual(['ok']);
+    expect(activeFilterCount(f)).toBe(5);
+  });
+
+  it('hides closed businesses by default and only asks for a new search when server filters are loosened', () => {
+    const rs = [mk({ name: 'open', businessStatus: 'OPERATIONAL' }), mk({ name: 'shut', businessStatus: 'CLOSED_PERMANENTLY' })];
+    expect(names(applyFilters(rs, DEFAULT_FILTERS, 0))).toEqual(['open']);
+    expect(names(applyFilters(rs, { ...DEFAULT_FILTERS, hideClosed: false }, 0))).toEqual(['open', 'shut']);
+    const searched = { ...DEFAULT_FILTERS, minRating: 4, prices: ['MODERATE'] };
+    expect(serverFiltersLoosened({ ...searched, minRating: 4.5, minReviews: 100 }, searched)).toBe(false);
+    expect(serverFiltersLoosened({ ...searched, minRating: 0 }, searched)).toBe(true);
+    expect(serverFiltersLoosened({ ...searched, prices: ['MODERATE', 'EXPENSIVE'] }, searched)).toBe(true);
   });
 });

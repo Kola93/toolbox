@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Filters } from './filters';
 import { formatDistance, distanceMeters, type LatLng } from './geo';
 import { newListId, type SavedList } from './saved';
 
@@ -77,9 +78,12 @@ export interface HistoryEntry {
   at: string;
   what: string;
   keywords: string;
+  where?: string;
   openNow: boolean;
   minRating: number;
-  maxPrice: number;
+  /** Legacy entries only. */
+  maxPrice?: number;
+  filters?: Filters;
   areaOnly: boolean;
   bounds?: { north: number; south: number; east: number; west: number };
   resultCount: number;
@@ -112,11 +116,18 @@ export function HistoryView({ history, onRun, onClear }: HistoryProps) {
                 mentioning <b>“{h.keywords}”</b>
               </>
             )}
+            {h.where && (
+              <>
+                {' '}
+                in <b>{h.where}</b>
+              </>
+            )}
           </span>
           <span className="muted small">
             {new Date(h.at).toLocaleString()} · {h.resultCount} results{h.keywords ? `, ${h.confirmedCount} confirmed` : ''}
             {h.openNow && ' · open now'}
             {h.minRating > 0 && ` · ★${h.minRating}+`}
+            {h.filters && h.filters.features.length > 0 && ` · ${h.filters.features.join(', ')}`}
           </span>
         </button>
       ))}

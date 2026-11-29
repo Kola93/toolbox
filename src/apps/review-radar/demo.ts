@@ -1,7 +1,7 @@
 import { distanceMeters, estimateDriveMinutes, estimateWalkMinutes, type LatLng } from './geo';
 import type { HoursPeriod } from './hours';
 import { openStatus } from './hours';
-import type { AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
+import type { Area, AttributeItem, PlaceInfo, PlaceProvider, SearchParams, TravelInfo } from './types';
 
 const daily = (oh: number, ch: number, closedDays: number[] = []): HoursPeriod[] =>
   [0, 1, 2, 3, 4, 5, 6]
@@ -171,6 +171,15 @@ export class DemoPlaceProvider implements PlaceProvider {
         (!params.priceLevels.length || (p.priceLevel && params.priceLevels.includes(p.priceLevel))) &&
         (!params.openNow || openStatus(p.hours?.periods, p.utcOffsetMinutes).isOpen),
     );
+  }
+
+  // Demo: any place name resolves to a pseudo-random area a few km from the current center.
+  async findArea(query: string): Promise<Area | null> {
+    const h = [...query.toLowerCase()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const c = this.getCenter();
+    const center = { lat: c.lat + ((h % 200) - 100) / 2000, lng: c.lng + (((h >> 8) % 200) - 100) / 2000 };
+    const d = 0.012;
+    return { name: query, center, bounds: { north: center.lat + d, south: center.lat - d, east: center.lng + d, west: center.lng - d } };
   }
 
   async fetchPlace(id: string): Promise<PlaceInfo> {
