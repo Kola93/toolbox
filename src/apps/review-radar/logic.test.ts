@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { analyzePlace } from './analysis';
+import { openStatus, type HoursPeriod } from './hours';
+import { buildMatchers, findMatches, parseKeywords, snippetAround } from './keywords';
+import { toneOf } from './tone';
+import type { PlaceInfo } from './types';
+
+const hits = (text: string, ...kw: string[]) => findMatches(text, buildMatchers(kw)).map((r) => text.slice(r.start, r.end));
+
+describe('keyword matching', () => {
+  it('parses comma separated keywords, trimming and de-duplicating', () => {
+    expect(parseKeywords(' Gluten  Free, vegan,,gluten free ')).toEqual(['gluten free', 'vegan']);
+  });
+
+  it('matches case, hyphen and spacing variants of multi-word keywords', () => {
+    expect(hits('Great Gluten-Free pasta, glutenfree bread and gluten free cake', 'gluten free')).toEqual([
+      'Gluten-Free',
+      'glutenfree',
+      'gluten free',
+    ]);
+  });
+
+  it('matches plurals and y/ies but not words that merely contain the keyword', () => {
+    expect(hits('Two vegans, one bakery and three bakeries. Veganism aside.', 'vegan', 'bakery')).toEqual([
+      'vegans',
+      'bakery',
+      'bakeries',
+    ]);
+  });
+
+  it('ignores accents in text and keyword while keeping original positions', () => {
+    const text = 'The café has a terrace';
+    expect(hits(text, 'cafe')).toEqual(['café']);
+    expect(hits('Nice cafe', 'café')).toEqual(['cafe']);
+  });
+
+  it('builds a sentence snippet with ranges relative to the snippet', () => {
+    const text = 'Lovely place. They have a gluten free menu! Staff were nice.';
+    const ranges = findMatches(text, buildMatchers(['gluten free']));
+    const s = snippetAround(text, ranges[0], ranges);
+    expect(s.text).toBe('They have a gluten free menu!');
+    expect(s.text.slice(s.ranges[0].start, s.ranges[0].end)).toBe('gluten free');
+  });
+
+  it('truncates long sentences around the match with ellipses', () => {
+    const text = 'a '.repeat(200) + 'wifi' + ' b'.repeat(200);
+    const ranges = findMatches(text, buildMatchers(['wifi']));
+    const s = snippetAround(text, ranges[0], ranges, 60);
+    expect(s.text.startsWith('…')).toBe(true);
+    expect(s.text.endsWith('…')).toBe(true);
+    expect(s.text.slice(s.ranges[0].start, s.ranges[0].end)).toBe('wifi');
+  });
+});
+
+describe('opening hours', () => {
+  const weekdays: HoursPeriod[] = [1, 2, 3, 4, 5].map((d) => ({ open: { day: d, hour: 9, minute: 0 }, close: { day: d, hour: 17, minute: 30 } }));
+  // 2026-11-30 is a Monday. Offset 0 so UTC time = place time.
+  const at = (iso: string) => new Date(iso);
+
+  it('reports open with closing time, and closing soon in the last hour', () => {
+    expect(openStatus(weekdays, 0, at('2026-11-30T12:00:00Z'))).toMatchObject({ isOpen: true, label: 'Open · until 17:30' });
+    expect(openStatus(weekdays, 0, at('2026-11-30T17:00:00Z'))).toMatchObject({ isOpen: true, soon: true });
+  });
+
+  it('reports next opening across the weekend', () => {
+    expect(openStatus(weekdays, 0, at('2026-12-05T12:00:00Z')).label).toBe('Closed · opens 09:00 Mon');
+    expect(openStatus(weekdays, 0, at('2026-11-30T07:00:00Z')).label).toBe('Closed · opens 09:00');
+  });
+
+  it('applies the place UTC offset and handles periods past midnight', () => {
+    const late: HoursPeriod[] = [{ open: { day: 5, hour: 18, minute: 0 }, close: { day: 6, hour: 2, minute: 0 } }];
+    // Friday 23:30 UTC = Saturday 01:30 at +120 min, still inside the Friday night period.
+    expect(openStatus(late, 120, at('2026-12-04T23:30:00Z'))).toMatchObject({ isOpen: true, soon: true });
+    // Sunday 00:00 UTC (Sat → Sun wrap) is outside.
+    expect(openStatus(late, 0, at('2026-12-06T00:00:00Z')).isOpen).toBe(false);
+  });
+
+  it('recognises 24/7 places and unknown hours', () => {
+    expect(openStatus([{ open: { day: 0, hour: 0, minute: 0 } }], 0).label).toBe('Open 24 hours');
+    expect(openStatus(undefined, 0).isOpen).toBeUndefined();
+  });
+});
+
+describe('tone', () => {
+  it('uses wording and star rating', () => {
+    expect(toneOf('The gluten free pasta was amazing', 5)).toBe('positive');
+    expect(toneOf('The gluten free dessert was dry and disappointing', 3)).toBe('negative');
+    expect(toneOf('Gluten free options were not good', 3)).toBe('negative');
+    expect(toneOf('They have gluten free bread', 1)).toBe('negative');
+  });
+});
+
+describe('analyzePlace', () => {
+  const place = (reviews: [number, string][], summary?: string): PlaceInfo => ({
+    id: 'x',
+    name: 'X',
+    location: { lat: 0, lng: 0 },
+    rating: 4.5,
+    ratingCount: 100,
+    reviewSummary: summary,
+    reviews: reviews.map(([rating, text]) => ({ author: 'a', rating, text })),
+    photos: [],
+    attributes: [],
+  });
+
+  it('counts matching reviews once each and classifies status', () => {
+    const m = buildMatchers(['vegan', 'quiet']);
+    const a = analyzePlace(place([[5, 'Vegan menu. More vegan food!'], [4, 'Quiet and vegan friendly'], [3, 'ok']]), m);
+    expect(a.status).toBe('confirmed');
+    expect(a.reviewHits).toBe(2);
+    expect(a.keywordCounts).toEqual({ vegan: 2, quiet: 1 });
+    expect(a.coversAll).toBe(true);
+  });
+
+  it('falls back to summary, then likely, and ranks confirmed above likely', () => {
+    const m = buildMatchers(['wifi']);
+    const summary = analyzePlace(place([[5, 'nice']], 'Guests mention fast wifi.'), m);
+    const likely = analyzePlace(place([[5, 'nice']]), m);
+    const confirmed = analyzePlace(place([[4, 'Good wifi']]), m);
+    expect(summary.status).toBe('summary');
+    expect(likely.status).toBe('likely');
+    expect(confirmed.score).toBeGreaterThan(summary.score);
+    expect(summary.score).toBeGreaterThan(likely.score);
+  });
+});

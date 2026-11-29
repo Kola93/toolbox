@@ -1,1 +1,80 @@
-# toolbox
+# 🧰 Toolbox
+
+A personal Android app that hosts a list of small built-in apps ("mini apps").
+
+The APK is a thin [Capacitor](https://capacitorjs.com) shell that loads the web app from GitHub Pages (`https://kola93.github.io/toolbox/`). Pushing to `main` updates the app on your phone with no reinstall needed. The APK only needs rebuilding when the native Android side changes.
+
+## Mini apps
+
+### 🗺️ Review Radar
+
+A map search that finds places whose **reviews mention your keywords**, e.g. `gluten free, quiet`.
+
+- **Map and list views** with sorting by best match, mentions, rating, number of reviews or distance.
+- **Match badges:**
+  - ✔ *n/5 reviews*: confirmed in reviews.
+  - *in summary*: mentioned in Google's AI review summary.
+  - *likely*: no matching review, but the place fits the search.
+
+  Google only shares up to 5 reviews per place, so "likely" places may still mention the keyword in older reviews.
+- **Keyword matching** ignores case, accents, hyphens and spacing, and handles plurals ("gluten-free", "glutenfree", "vegans", "bakeries").
+- **Review tone** (👍/👎) of each mention, based on the wording and star rating.
+- **Place details:**
+  - photos, rating, price level and price range
+  - open now / closing soon / next opening, opening and kitchen hours
+  - review summary, rating histogram, all reviews with highlights
+  - amenities: service, food and drink, atmosphere, accessibility, parking, payments, EV charging and fuel
+  - contact details
+- **Walking and driving time** (Google Routes when available, otherwise estimates).
+- **Compare** up to 3 places side by side (🏆 marks the best value).
+- **Saved lists** and **search history** (stored on the device).
+- **Filters:** open now, minimum rating, maximum price, this area only, confirmed only, all keywords, and wide scan (more results per search).
+- **Demo mode** with sample places to try everything without an API key.
+
+## Setup
+
+### 1. Google Maps API key
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create a project. Billing must be enabled; Google includes a free monthly allowance.
+2. Enable **Maps JavaScript API**, **Places API (New)** and, optionally, **Routes API** for real travel times.
+3. Create an API key under **APIs & Services → Credentials**, then restrict it:
+   - Application restriction: **Websites**, add `https://kola93.github.io/*` and `http://localhost:5173/*`.
+   - API restriction: the APIs above.
+4. In the app, open **⚙️ Settings** and paste the key. It is stored only on your device, never in the code.
+
+### 2. GitHub Pages (one time)
+
+Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+### 3. Install the APK
+
+Download `toolbox.apk` on your phone from the [latest release](https://github.com/Kola93/toolbox/releases/tag/apk-latest), open it, and allow "Install unknown apps" when asked.
+
+> Every CI build is signed with a new debug key, so to install a newer APK you need to uninstall the old one first. To avoid this, create a keystore once with
+> `keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug"`,
+> then save its base64 contents as the repo secret `DEBUG_KEYSTORE_B64`.
+
+## Development
+
+Requires Node 22+. On Windows, if PowerShell blocks `npm`, use `npm.cmd`.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173/toolbox/
+npm test           # unit tests (vitest)
+npm run build      # typecheck + production build into dist/
+```
+
+### Workflows
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `deploy.yml` | push to `main` | tests, builds and publishes the web app to GitHub Pages |
+| `apk.yml` | changes to `android/`, Capacitor config or dependencies, or manual run | builds the APK and publishes it as the `apk-latest` release |
+
+### Adding a mini app
+
+1. Create `src/apps/<id>/` with a default-exported React component.
+2. Register it in `src/registry.ts`. It appears in the launcher at `#/app/<id>`.
+
+Mini apps can use sub-routes under `#/app/<id>/...` (see `nav.ts`), so the Android back button works naturally.
