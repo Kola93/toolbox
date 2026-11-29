@@ -319,19 +319,6 @@
   padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
 }
 
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: var(--bg);
-  overflow-y: auto;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-.overlay-body {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 0 0 40px;
-}
 .hero {
   margin: 0;
   position: relative;

@@ -24,4 +24,11 @@ export const MINI_APPS: MiniApp[] = [
     description: 'Snap shelf labels and see what is really cheaper per kg, litre or item',
     component: lazy(() => import('./apps/shelf-math/ShelfMath')),
   },
+  {
+    id: 'body-burn',
+    name: 'BodyBurn',
+    icon: '🔥',
+    description: 'No-equipment home workouts for weight loss, on your own weekly schedule',
+    component: lazy(() => import('./apps/body-burn/BodyBurn')),
+  },
 ];

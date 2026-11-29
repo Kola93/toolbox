@@ -46,4 +46,10 @@ export const KEYS = {
   meetPeople: 'reviewRadar.meetPeople',
   shelf: 'shelfMath.items',
   shelfSettings: 'shelfMath.settings',
+  bbSettings: 'bodyBurn.settings',
+  bbSchedule: 'bodyBurn.schedule',
+  bbCustom: 'bodyBurn.customWorkouts',
+  bbLog: 'bodyBurn.log',
+  bbWeights: 'bodyBurn.weights',
+  bbShuffle: 'bodyBurn.shuffle',
 } as const;

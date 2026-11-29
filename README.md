@@ -43,6 +43,18 @@ Snap shelf labels in a shop and see which product is really cheaper.
 - Cross-checks against the unit price printed on the label.
 - Text recognition runs **on the phone** ([Tesseract.js](https://github.com/naptha/tesseract.js)); photos are never uploaded. The first scan downloads the engine and English language data (~5 MB) from a CDN.
 
+### 🔥 BodyBurn
+
+No-equipment home workouts aimed at weight loss, on a weekly schedule you control.
+
+- **Customizable week:** pick a workout type (HIIT, full body, legs & glutes, upper body & core, core, cardio, stretch) and length (10–45 min) for each day, or rest. Templates for 3, 4, 5 or 7 days a week, plus your own **custom workouts** (choose exercises, order, work/rest time and rounds).
+- **61 bodyweight exercises** with step-by-step cues, muscles worked, difficulty and easier/harder alternatives. A wall helps for a few; nothing else is needed.
+- **Workouts are generated** for your level (beginner 30s/30s, intermediate 40s/20s, advanced 45s/15s), fit the chosen length within about a minute, and include a warm-up and cool-down. Shuffle for different moves; the same day keeps the same workout otherwise.
+- **Low-impact mode** swaps jumping for quiet, knee-friendly versions.
+- **Guided player:** colour-coded work/rest/warm-up phases, countdown beeps, “switch sides” cue, next-up preview, pause/skip/back, and the screen stays on.
+- **Progress:** weekly stats, day streak (scheduled rest days don't break it), 8-week activity chart, calorie estimates (MET × body weight), weight log with a 7-entry trend line, and history. After a run of “too easy” or “too hard” ratings it suggests changing level.
+- All data stays on the device.
+
 ## Setup
 
 ### 1. Google Maps API key
