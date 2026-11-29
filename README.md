@@ -1,4 +1,4 @@
-# 🧰 Toolbox
+# 🃏 PocketDeck
 
 A personal Android app that hosts a list of small built-in apps ("mini apps").
 

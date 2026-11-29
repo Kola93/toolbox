@@ -8,7 +8,7 @@ function Launcher() {
   return (
     <div className="launcher">
       <header className="launcher-head">
-        <h1>🧰 Toolbox</h1>
+        <h1>🃏 PocketDeck</h1>
         <button className="icon-btn" aria-label="Settings" onClick={() => navigate('/settings')}>
           ⚙️
         </button>

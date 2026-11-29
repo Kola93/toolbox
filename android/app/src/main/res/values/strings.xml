@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Toolbox</string>
-    <string name="title_activity_main">Toolbox</string>
+    <string name="app_name">PocketDeck</string>
+    <string name="title_activity_main">PocketDeck</string>
     <string name="package_name">io.github.kola93.toolbox</string>
     <string name="custom_url_scheme">io.github.kola93.toolbox</string>
 </resources>

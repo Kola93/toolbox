@@ -257,7 +257,7 @@ export default function ReviewRadar() {
   return (
     <div className="rr">
       <header className="bar">
-        <button className="icon-btn" aria-label="Back to Toolbox" onClick={() => navigate('/')}>
+        <button className="icon-btn" aria-label="Back to PocketDeck" onClick={() => navigate('/')}>
           ←
         </button>
         <h1>🗺️ Review Radar</h1>

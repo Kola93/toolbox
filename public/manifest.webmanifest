@@ -1,6 +1,6 @@
 {
-  "name": "Toolbox",
-  "short_name": "Toolbox",
+  "name": "PocketDeck",
+  "short_name": "PocketDeck",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

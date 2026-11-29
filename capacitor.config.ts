@@ -4,7 +4,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // updates the app without rebuilding the APK. dist/offline.html is bundled as a fallback.
 const config: CapacitorConfig = {
   appId: 'io.github.kola93.toolbox',
-  appName: 'Toolbox',
+  appName: 'PocketDeck',
   webDir: 'dist',
   server: {
     url: 'https://kola93.github.io/toolbox/',
