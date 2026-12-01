@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BOOTH_BY_ID, EXHIBITORS_AT, SHOW } from './data';
 import type { BoothState, Priority } from './plan';
-import { highlightRanges, TOPIC_BY_ID, type Relevance, type Topic, type TopicId } from './topics';
+import { highlightRanges, type Relevance, type Topic } from './topics';
 
 function Highlighted({ text, topics }: { text: string; topics: Topic[] }) {
   const ranges = highlightRanges(text, topics);
@@ -62,7 +62,7 @@ export function BoothSheet({ boothId, state, relevance, topics, planDay, onChang
           {relevance.matches.length > 0 && (
             <div className="chips">
               {relevance.matches.map((m) => {
-                const t = TOPIC_BY_ID[m.topic as Exclude<TopicId, 'custom'>] ?? topics.find((x) => x.id === m.topic);
+                const t = topics.find((x) => x.id === m.topic);
                 return (
                   <span key={m.topic} className={`chip static small topic-chip ${m.level}`} style={{ borderColor: t?.color }} title={m.terms.join(', ')}>
                     {t?.icon} {t?.short} {m.level === 'related' ? '(related)' : ''}

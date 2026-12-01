@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { boothTitle, BOOTH_BY_ID, ENTRANCES, EXHIBITORS_AT, SHOW } from './data';
 import { dayWindow, defaultDays, fmtClock, stopMinutes, timeline, type BoothState, type Plan, type ScoutSettings, type States } from './plan';
 import type { Pt } from './route';
-import { CUSTOM_COLOR, TOPICS, type Relevance, type Topic, type TopicId } from './topics';
+import type { Relevance, Topic } from './topics';
+import { TopicPicker } from './TopicPicker';
 
 export function shortDesc(boothId: number, max = 150): string {
   const d = (EXHIBITORS_AT.get(boothId) ?? []).map((e) => e.desc).find(Boolean) ?? '';
@@ -217,26 +218,8 @@ export function PlanTab(p: Props) {
         <summary>
           <b>⚙️ Plan settings</b>
         </summary>
-        <h3>Topics</h3>
-        <div className="chips">
-          {[...TOPICS, { id: 'custom' as TopicId, icon: '⭐', short: 'My keywords', color: CUSTOM_COLOR }].map((t) => {
-            const on = draft.topics.includes(t.id);
-            return (
-              <button
-                key={t.id}
-                className={`chip${on ? ' on' : ''}`}
-                style={on ? { borderColor: t.color } : undefined}
-                aria-pressed={on}
-                onClick={() => setDraft({ ...draft, topics: on ? draft.topics.filter((x) => x !== t.id) : [...draft.topics, t.id] })}
-              >
-                {t.icon} {t.short} {p.candidateCounts[t.id] != null && <span className="muted">· {p.candidateCounts[t.id]}</span>}
-              </button>
-            );
-          })}
-        </div>
-        {draft.topics.includes('custom') && (
-          <input className="input" placeholder="Your keywords, comma separated (e.g. LVC, haptics)" value={draft.customKeywords} onChange={(e) => setDraft({ ...draft, customKeywords: e.target.value })} />
-        )}
+        <p className="small muted">Pick what you care about. Booths matching any selected topic, category or search go into your plan.</p>
+        <TopicPicker draft={draft} setDraft={setDraft} counts={p.candidateCounts} />
         <label className="switch small">
           <input type="checkbox" checked={draft.includeRelated} onChange={(e) => setDraft({ ...draft, includeRelated: e.target.checked })} />
           <span>Include related matches (adjacent tech like game engines, terrain, geospatial)</span>
@@ -304,7 +287,7 @@ export function PlanTab(p: Props) {
         </div>
         <button
           className="btn primary wide"
-          disabled={!draft.days.length || (!draft.topics.length && !Object.values(p.states).some((x) => x.added || x.priority === 'must'))}
+          disabled={!draft.days.length || (!draft.topics.length && !draft.categories.length && !Object.values(p.states).some((x) => x.added || x.priority === 'must'))}
           onClick={() => {
             if (p.plan && !confirm('Replace the current plan? Visited flags, notes and priorities are kept.')) return;
             p.setSettings(draft);

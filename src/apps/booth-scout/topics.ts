@@ -1,6 +1,7 @@
 import type { Exhibitor } from './data';
 
-export type TopicId = 'ai' | 'procedural' | 'openworld' | 'twins' | 'unreal' | 'custom';
+export type TopicId = string;
+export type TopicGroup = 'tech' | 'domain' | 'custom' | 'category';
 
 export interface Topic {
   id: TopicId;
@@ -8,6 +9,7 @@ export interface Topic {
   short: string;
   icon: string;
   color: string;
+  group?: TopicGroup;
   /** Direct mentions: count as a strong match. */
   strong: RegExp[];
   /** Adjacent technology: count as related. */
@@ -15,6 +17,8 @@ export interface Topic {
   /** Official exhibitor categories that count as strong / related. */
   strongCats: string[];
   relatedCats: string[];
+  /** Custom searches also look inside category names. */
+  catText?: RegExp;
 }
 
 const ci = (s: string) => new RegExp(s, 'gi');
@@ -88,30 +92,108 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-export const TOPIC_BY_ID = Object.fromEntries(TOPICS.map((t) => [t.id, t])) as Record<TopicId, Topic>;
+const T = (
+  group: TopicGroup,
+  id: string,
+  name: string,
+  short: string,
+  icon: string,
+  color: string,
+  strong: string,
+  strongCats: string[],
+  extra: Partial<Topic> = {},
+): Topic => ({ id, name, short, icon, color, group, strong: [ci(strong)], related: [], strongCats, relatedCats: [], ...extra });
+
+// More choices for other attendees; matched on descriptions plus the official I/ITSEC categories.
+export const MORE_TOPICS: Topic[] = [
+  T('tech', 'xr', 'AR / VR / XR', 'XR', '🥽', '#ae3ec9', 'augmented reality|virtual reality|mixed reality|extended reality|head[- ]mounted displays?|\\bHMDs?\\b|headsets?|\\bimmersive', ['AR/VR'], {
+    strong: [/\b(?:AR|VR|XR|MR)\b/g, ci('augmented reality|virtual reality|mixed reality|extended reality|head[- ]mounted displays?|\\bHMDs?\\b|headsets?|\\bimmersive')],
+  }),
+  T('tech', 'lvc', 'LVC & distributed sim', 'LVC', '🔗', '#5c7cfa', '\\bLVC\\b|live,? virtual,? (?:and )?constructive|distributed simulation|\\bHLA\\b|\\bDIS\\b|interoperab\\w*|synthetic training environment|\\bSTE\\b|federat\\w*', [
+    'LVC (Live, Virtual, Constructive)',
+    'Distributed Simulation and Learning',
+    'DIS IEEE 1278.1x or HLA 1516 Capable',
+  ]),
+  T('tech', 'displays', 'Displays & projection', 'Displays', '🖥️', '#15aabf', 'projectors?|projection|LED (?:walls?|displays?)|\\bdomes?\\b|collimated|image generators?|\\bIGs?\\b|visual systems?', ['Visual Display Products', 'Visual Computing']),
+  T('tech', 'computing', 'Computing, cloud & data', 'Computing', '💽', '#495057', '\\bGPUs?\\b|workstations?|servers?|\\bcloud\\b|edge computing|high[- ]performance computing|\\bHPC\\b|big data|data (?:platform|analytics|fabric)', ['Computer Hardware', 'Cloud Computing', 'Big Data']),
+  T('tech', 'motion', 'Motion & haptics', 'Motion', '🕹️', '#d6336c', 'haptics?|force feedback|motion (?:platforms?|bases?|seats?|systems?|cueing)|6[- ]?DOF|treadmills?', ['Physical Training Equipment']),
+  T('tech', 'aar', 'After-action & analytics', 'AAR', '📈', '#2f9e44', 'after[- ]action|debrief\\w*|performance (?:analytics|data|measurement|assessment)|assessments?|dashboards?|learning analytics', ['Pre-Brief/After Action Review Technologies', 'Exercise Management']),
+  T('domain', 'flight', 'Flight & aircrew training', 'Flight', '✈️', '#1971c2', 'flight simulat\\w*|full[- ]flight|cockpits?|pilot training|aircrew|rotary[- ]wing|helicopter', ['Flight Simulation & Training', 'Aircrew Trainers', 'Aerospace Simulation & Training']),
+  T('domain', 'vehicles', 'Vehicle & driver trainers', 'Vehicles', '🚚', '#a61e4d', 'driv(?:er|ing) (?:training|simulat\\w*)|vehicle (?:trainers?|simulat\\w*)|\\btanks?\\b|armou?red vehicles?|convoy', ['Vehicle Trainers', 'Operator/Driver Trainers']),
+  T('domain', 'maritime', 'Maritime & naval', 'Maritime', '⚓', '#0b7285', 'maritime|naval|ship(?:handling|board)?s?|submarines?|vessels?|\\bnavy\\b|bridge simulat\\w*', ['Shiphandling Trainers']),
+  T('domain', 'weapons', 'Weapons & small arms', 'Weapons', '🎯', '#c92a2a', 'small arms|marksmanship|weapons? (?:trainers?|simulat\\w*|systems?)|firearms?|shooting|use of force|gunnery', ['Small Arms Training', 'Weapon Systems Trainers & Equipment', 'Tactics Trainers']),
+  T('domain', 'medical', 'Medical & healthcare', 'Medical', '🩺', '#e8590c', 'medical|healthcare|casualty|trauma|patients?|surgical|combat medic\\w*|manikins?|tccc', ['Healthcare Simulation & Training']),
+  T('domain', 'unmanned', 'Drones & unmanned', 'Drones', '🛸', '#5f3dc4', 'drones?|\\bUAS\\b|\\bUAVs?\\b|unmanned|counter-UAS|\\bC-UAS\\b|robot\\w*|swarm\\w*', ['Drone/Unmanned']),
+  T('domain', 'space', 'Space', 'Space', '🚀', '#364fc7', 'satellites?|orbital|spacecraft|space (?:domain|force|operations|systems|situational)|launch vehicles?', ['Space Simulation']),
+  T('domain', 'cyber', 'Cyber', 'Cyber', '🛡️', '#087f5b', 'cyber\\w*|zero trust|penetration test\\w*|network defen[cs]e', ['Cyber', 'Simulation Security']),
+  T('domain', 'learning', 'Training design & e-learning', 'Learning', '🎓', '#f08c00', 'e-?learning|learning management|\\bLMS\\b|instructional (?:design|systems)|courseware|micro-?learning|\\bSCORM\\b|\\bxAPI\\b|curriculum', [
+    'Instructional Systems Design',
+    'Distance Learning',
+    'Classroom Training Products & Services',
+    'Educational Products & Services',
+    'Training Services',
+  ]),
+  T('domain', 'smallbiz', 'Small business & SBIR', 'Small biz', '🌱', '#66a80f', '\\bSBIR\\b|\\bSTTR\\b|small business|veteran-owned|woman-owned|\\bHUBZone\\b', ['Small Business', 'SBIR Phase III Eligible']),
+];
+
+for (const t of TOPICS) t.group = 'tech';
+/** Every built-in topic people can choose from. */
+export const ALL_TOPICS: Topic[] = [...TOPICS, ...MORE_TOPICS];
 
 export const CUSTOM_COLOR = '#c2255c';
+const CUSTOM_COLORS = ['#c2255c', '#e67700', '#2b8a3e', '#1864ab', '#862e9c', '#0c8599'];
 
 function escape(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** A user-defined topic from comma-separated keywords. */
-export function customTopic(keywords: string): Topic | null {
-  const words = keywords
+export interface CustomSearch {
+  id: string;
+  name: string;
+  /** Comma-separated words or phrases. */
+  keywords: string;
+}
+
+export function keywordList(keywords: string): string[] {
+  return keywords
     .split(',')
     .map((w) => w.trim())
     .filter(Boolean);
+}
+
+/** A user-defined topic: any of the keywords (word starts, case-insensitive) in the name, description or categories. */
+export function customTopic(c: CustomSearch, index = 0): Topic | null {
+  const words = keywordList(c.keywords);
   if (!words.length) return null;
+  const re = new RegExp(`\\b(?:${words.map(escape).join('|')})`, 'gi');
   return {
-    id: 'custom',
-    name: `My keywords: ${words.join(', ')}`,
-    short: 'Mine',
+    id: c.id,
+    name: c.name || words.join(', '),
+    short: c.name || words[0],
     icon: '⭐',
-    color: CUSTOM_COLOR,
-    strong: [new RegExp(`\\b(?:${words.map(escape).join('|')})`, 'gi')],
+    color: CUSTOM_COLORS[index % CUSTOM_COLORS.length],
+    group: 'custom',
+    strong: [re],
     related: [],
     strongCats: [],
+    relatedCats: [],
+    catText: re,
+  };
+}
+
+/** Selected official exhibitor categories, as one topic. */
+export function categoryTopic(categories: string[]): Topic | null {
+  if (!categories.length) return null;
+  return {
+    id: 'cats',
+    name: `Categories: ${categories.join(', ')}`,
+    short: categories.length === 1 ? categories[0] : `${categories.length} categories`,
+    icon: '🏷️',
+    color: '#495057',
+    group: 'category',
+    strong: [],
+    related: [],
+    strongCats: categories,
     relatedCats: [],
   };
 }
@@ -142,7 +224,15 @@ export function relevance(e: Pick<Exhibitor, 'name' | 'desc' | 'cats'>, topics: 
   const matches: TopicMatch[] = [];
   let score = 0;
   for (const t of topics) {
-    const s = [...terms(text, t.strong), ...e.cats.filter((c) => t.strongCats.includes(c))];
+    const s = [
+      ...terms(text, t.strong),
+      ...e.cats.filter((c) => {
+        if (t.strongCats.includes(c)) return true;
+        if (!t.catText) return false;
+        t.catText.lastIndex = 0;
+        return t.catText.test(c);
+      }),
+    ];
     if (s.length) {
       matches.push({ topic: t.id, level: 'strong', terms: s });
       score += 3 + Math.min(3, s.length - 1) * 0.5;

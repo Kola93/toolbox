@@ -87,3 +87,33 @@ export const ENTRANCES = MARKINGS.filter((m) => /entrance/i.test(m.name)).map((m
   x: m.x + m.w / 2,
   y: m.y - 0.2,
 }));
+
+/** Official exhibitor categories with how many exhibitors list each, most common first. */
+export const CATEGORIES: { name: string; count: number }[] = (() => {
+  const m = new Map<string, number>();
+  for (const e of EXHIBITORS) for (const c of e.cats) m.set(c, (m.get(c) ?? 0) + 1);
+  return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+})();
+
+/** Floor area in square feet, from "20 x 30". */
+export function boothArea(b: Booth): number {
+  const [w, h] = b.size.split('x').map((v) => Number(v.trim()));
+  return w && h ? w * h : Math.round(b.w * b.h * FEET_PER_UNIT * FEET_PER_UNIT);
+}
+
+export type BoothSize = 'small' | 'medium' | 'large';
+export function boothSize(b: Booth): BoothSize {
+  const a = boothArea(b);
+  return a <= 100 ? 'small' : a < 400 ? 'medium' : 'large';
+}
+
+export type BoothZone = 'meeting' | 'pavilion' | 'floor';
+const PAVILIONS = MARKINGS.filter((m) => m.kind === 'solid' && !/meeting/i.test(m.name));
+export function boothZone(b: Booth): BoothZone {
+  if (/^MR/i.test(b.label)) return 'meeting';
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  return PAVILIONS.some((m) => cx >= m.x && cx <= m.x + m.w && cy >= m.y && cy <= m.y + m.h) ? 'pavilion' : 'floor';
+}
+
+export const isUS = (e: Exhibitor) => /united states|^usa?$/i.test(e.country.trim());

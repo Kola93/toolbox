@@ -1,6 +1,6 @@
 import { BOOTHS, ENTRANCES, EXHIBITORS_AT, FEET_PER_UNIT, SHOW, type ShowDay } from './data';
 import { doorPoint, FEET_PER_MINUTE, orderStops, routeThrough, type Pt } from './route';
-import { customTopic, relevance, TOPICS, type Relevance, type Topic, type TopicId } from './topics';
+import { ALL_TOPICS, categoryTopic, customTopic, relevance, type CustomSearch, type Relevance, type Topic, type TopicId } from './topics';
 
 export type Priority = 'must' | 'maybe' | 'skip';
 
@@ -19,7 +19,11 @@ export type States = Record<number, BoothState>;
 export interface ScoutSettings {
   topics: TopicId[];
   includeRelated: boolean;
+  /** Legacy single keyword list (now migrated into customSearches). */
   customKeywords: string;
+  customSearches: CustomSearch[];
+  /** Official exhibitor categories to include. */
+  categories: string[];
   minutesPerStop: number;
   mustMinutes: number;
   days: string[];
@@ -32,12 +36,24 @@ export const DEFAULT_SETTINGS: ScoutSettings = {
   topics: ['ai', 'procedural', 'openworld', 'twins', 'unreal'],
   includeRelated: false,
   customKeywords: '',
+  customSearches: [],
+  categories: [],
   minutesPerStop: 8,
   mustMinutes: 15,
   days: [],
   start: 'auto',
   reserve: {},
 };
+
+/** Fills new fields and moves the old single "My keywords" box into a named custom search. */
+export function normalizeSettings(raw: Partial<ScoutSettings>): ScoutSettings {
+  const s = { ...DEFAULT_SETTINGS, ...raw };
+  if (s.customKeywords.trim() && !s.customSearches.some((c) => c.id === 'custom')) {
+    s.customSearches = [{ id: 'custom', name: 'My keywords', keywords: s.customKeywords }, ...s.customSearches];
+    s.customKeywords = '';
+  }
+  return s;
+}
 
 export interface Plan {
   days: Record<string, number[]>;
@@ -46,9 +62,14 @@ export interface Plan {
 }
 
 export function activeTopics(s: ScoutSettings): Topic[] {
-  const list = TOPICS.filter((t) => s.topics.includes(t.id));
-  const c = s.topics.includes('custom') ? customTopic(s.customKeywords) : null;
-  return c ? [...list, c] : list;
+  const out = ALL_TOPICS.filter((t) => s.topics.includes(t.id));
+  s.customSearches.forEach((c, i) => {
+    const t = s.topics.includes(c.id) ? customTopic(c, i) : null;
+    if (t) out.push(t);
+  });
+  const cats = categoryTopic(s.categories);
+  if (cats) out.push(cats);
+  return out;
 }
 
 /** Best relevance of the exhibitors sharing a booth. */

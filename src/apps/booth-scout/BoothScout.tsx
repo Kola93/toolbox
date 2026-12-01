@@ -13,6 +13,7 @@ import {
   candidates,
   dayWindow,
   DEFAULT_SETTINGS,
+  normalizeSettings,
   generatePlan,
   reoptimize,
   showClock,
@@ -24,7 +25,7 @@ import {
 } from './plan';
 import { PlanTab, shortDesc, TopicIcons } from './PlanTab';
 import { doorPoint, FEET_PER_MINUTE, routeThrough, type Pt } from './route';
-import { TOPICS, type TopicId } from './topics';
+import { ALL_TOPICS, type TopicId } from './topics';
 import './booth-scout.css';
 
 const APP_BASE = '/app/booth-scout';
@@ -48,10 +49,11 @@ export default function BoothScout({ standalone = false }: Props) {
   const [storedSettings, setSettings] = useStore<ScoutSettings>(KEYS.scoutSettings, DEFAULT_SETTINGS);
   const [me, setMe] = useStore<number | null>(KEYS.scoutMe, null);
   const [day, setDay] = useStore<string>(KEYS.scoutDay, initialDay());
-  const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...storedSettings }), [storedSettings]);
+  const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings]);
   const [tab, setTab] = useState<Tab>(plan ? 'map' : 'plan');
   const [navTarget, setNavTarget] = useState<number | null>(null);
   const [hidden, setHidden] = useState<TopicId[]>([]);
+  const [onlyMatches, setOnlyMatches] = useState(false);
   const mapRef = useRef<HallMapHandle>(null);
 
   const path = useHashPath();
@@ -116,17 +118,17 @@ export default function BoothScout({ standalone = false }: Props) {
         strength: strong ? 0.85 : 0.3,
         visited: !!st?.visited,
         must: st?.priority === 'must',
-        dim: st?.priority === 'skip',
+        dim: st?.priority === 'skip' || (onlyMatches && !shown.length && !st?.priority && !planned.has(b.id)),
         label: boothTitle(b.id),
       });
     }
     return m;
-  }, [rel, states, topics, hidden]);
+  }, [rel, states, topics, hidden, onlyMatches, planned]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    const all = BOOTHS.map((b) => boothRelevance(b.id, TOPICS));
-    for (const t of TOPICS) c[t.id] = all.filter((r) => r.matches.some((m) => m.topic === t.id && m.level === 'strong')).length;
+    const all = BOOTHS.map((b) => boothRelevance(b.id, ALL_TOPICS));
+    for (const t of ALL_TOPICS) c[t.id] = all.filter((r) => r.matches.some((m) => m.topic === t.id && m.level === 'strong')).length;
     return c;
   }, []);
 
@@ -186,6 +188,9 @@ export default function BoothScout({ standalone = false }: Props) {
               ))}
             </div>
             <div className="chips scroll legend" aria-label="Topic colours; tap to hide or show">
+              <button className={`chip small${onlyMatches ? ' on' : ''}`} aria-pressed={onlyMatches} onClick={() => setOnlyMatches(!onlyMatches)} title="Fade booths that match none of your topics">
+                🎯 Matches only
+              </button>
               {topics.map((t) => {
                 const off = hidden.includes(t.id);
                 return (
@@ -194,6 +199,9 @@ export default function BoothScout({ standalone = false }: Props) {
                   </button>
                 );
               })}
+              <button className="chip small ghost" onClick={() => setTab('plan')} title="Choose topics, categories and custom searches">
+                ＋ Topics
+              </button>
             </div>
           </div>
           {navTarget != null ? (

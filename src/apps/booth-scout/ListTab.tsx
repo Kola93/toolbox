@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BOOTH_BY_ID, EXHIBITORS, type Exhibitor } from './data';
+import { BOOTH_BY_ID, boothSize, boothZone, CATEGORIES, EXHIBITORS, isUS, type BoothSize, type BoothZone, type Exhibitor } from './data';
 import type { States } from './plan';
 import { TopicIcons } from './PlanTab';
 import type { Relevance, Topic, TopicId } from './topics';
@@ -22,6 +22,12 @@ export function ListTab({ states, rel, topics, planned, onOpen }: Props) {
   const [topic, setTopic] = useState<TopicId | 'any'>('any');
   const [filter, setFilter] = useState<Filter>('focus');
   const [sort, setSort] = useState<Sort>('match');
+  const [size, setSize] = useState<BoothSize | 'any'>('any');
+  const [zone, setZone] = useState<BoothZone | 'any'>('any');
+  const [origin, setOrigin] = useState<'any' | 'us' | 'intl'>('any');
+  const [cat, setCat] = useState('');
+  const [more, setMore] = useState(false);
+  const extra = Number(size !== 'any') + Number(zone !== 'any') + Number(origin !== 'any') + Number(!!cat);
 
   const rows = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
@@ -41,6 +47,11 @@ export function ListTab({ states, rel, topics, planned, onOpen }: Props) {
       if (filter === 'visited' && !st.visited) continue;
       if (filter === 'notes' && !st.note && !st.followUp && !st.rating) continue;
       if (topic !== 'any' && !r?.matches.some((m) => m.topic === topic)) continue;
+      const booth = BOOTH_BY_ID.get(e.boothId)!;
+      if (size !== 'any' && boothSize(booth) !== size) continue;
+      if (zone !== 'any' && boothZone(booth) !== zone) continue;
+      if (origin !== 'any' && isUS(e) !== (origin === 'us')) continue;
+      if (cat && !e.cats.includes(cat)) continue;
       if (words.length) {
         const hay = fold(`${e.name} ${e.booth} ${e.desc} ${e.cats.join(' ')} ${st.note ?? ''}`);
         if (!words.every((w) => hay.includes(w))) continue;
@@ -53,7 +64,7 @@ export function ListTab({ states, rel, topics, planned, onOpen }: Props) {
       booth: (a, b) => a.e.booth.localeCompare(b.e.booth, undefined, { numeric: true }),
     };
     return out.sort(by[sort]);
-  }, [q, topic, filter, sort, rel, states, planned]);
+  }, [q, topic, filter, sort, rel, states, planned, size, zone, origin, cat]);
 
   return (
     <div className="scout-pane">
@@ -84,6 +95,83 @@ export function ListTab({ states, rel, topics, planned, onOpen }: Props) {
           </button>
         ))}
       </div>
+      <div className="row spread small">
+        <button className={`btn small${extra ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>
+          ⚙️ Booth filters{extra ? ` · ${extra}` : ''}
+        </button>
+        {extra > 0 && (
+          <button
+            className="btn link small"
+            onClick={() => {
+              setSize('any');
+              setZone('any');
+              setOrigin('any');
+              setCat('');
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+      {more && (
+        <div className="booth-filters">
+          <span className="small muted">Size</span>
+          <div className="seg" role="radiogroup" aria-label="Booth size">
+            {(
+              [
+                ['any', 'Any'],
+                ['small', 'Small ≤10×10'],
+                ['medium', 'Medium'],
+                ['large', 'Large ≥20×20'],
+              ] as [BoothSize | 'any', string][]
+            ).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={size === v} className={size === v ? 'on' : ''} onClick={() => setSize(v)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <span className="small muted">Location</span>
+          <div className="seg" role="radiogroup" aria-label="Location">
+            {(
+              [
+                ['any', 'Anywhere'],
+                ['floor', 'Main floor'],
+                ['pavilion', 'Pavilions'],
+                ['meeting', 'Meeting rooms'],
+              ] as [BoothZone | 'any', string][]
+            ).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={zone === v} className={zone === v ? 'on' : ''} onClick={() => setZone(v)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <span className="small muted">Exhibitor from</span>
+          <div className="seg" role="radiogroup" aria-label="Exhibitor country">
+            {(
+              [
+                ['any', 'Anywhere'],
+                ['us', 'United States'],
+                ['intl', '🌐 International'],
+              ] as ['any' | 'us' | 'intl', string][]
+            ).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={origin === v} className={origin === v ? 'on' : ''} onClick={() => setOrigin(v)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <label className="small">
+            <span className="muted">Official category </span>
+            <select value={cat} onChange={(e) => setCat(e.target.value)}>
+              <option value="">Any category</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name} ({c.count})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <div className="row spread small">
         <span className="muted">{rows.length} exhibitors</span>
         <label>

@@ -545,3 +545,73 @@
   font-size: 1.05rem;
   margin: 0;
 }
+
+/* Topic picker & filters */
+.topic-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.custom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.custom-form {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 8px;
+}
+.cat-picker {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cat-picker[open] {
+  gap: 8px;
+}
+.cat-picker summary {
+  cursor: pointer;
+}
+.cat-list {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.cat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.cat-item input {
+  width: 18px;
+  height: 18px;
+}
+.booth-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+}
+.booth-filters select {
+  max-width: 100%;
+}
