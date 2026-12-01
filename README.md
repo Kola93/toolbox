@@ -43,6 +43,17 @@ Snap shelf labels in a shop and see which product is really cheaper.
 - Cross-checks against the unit price printed on the label.
 - Text recognition runs **on the phone** ([Tesseract.js](https://github.com/naptha/tesseract.js)); photos are never uploaded. The first scan downloads the engine and English language data (~5 MB) from a CDN.
 
+### 🧭 Booth Scout (I/ITSEC 2026)
+
+An offline map and planner for the I/ITSEC 2026 exhibit hall, focused on your topics.
+
+- **Hall map** drawn from the official floor plan (440 booths, pavilions, entrances): pinch/scroll zoom, booth numbers and names when zoomed in, booths coloured by topic (AI, procedural generation, open world, digital/world twins, Unreal, plus your own keywords).
+- **Daily plans:** matching booths are split over the remaining show days by hall area and sized to each day's exhibit hours (minus time you keep free). Each day is ordered into a walking route through the aisles, shown on the map with numbered stops, arrival times, walking distance and a short description of every stop. Reorder, move stops between days, re-optimise from where you are.
+- **Booth details:** exhibitors and co-exhibitors, description with topic words highlighted, categories, website and official profile; mark visited, must-see / maybe / skip, notes, 1–5 rating, follow-up flag, "Route here" and "I'm here".
+- **Next stop** card with distance from your position; marking a booth visited updates your position.
+- **Exhibitors** search (name, booth, description, categories, your notes) with filters; **Notes** with topic coverage and export (share, copy, CSV).
+- Data is bundled; refresh it with `node scripts/fetch-iitsec.mjs` (public floor-plan API and booth profiles).
+
 ### 🔥 BodyBurn
 
 No-equipment home workouts aimed at weight loss, on a weekly schedule you control.
