@@ -31,4 +31,11 @@ export const MINI_APPS: MiniApp[] = [
     description: 'No-equipment home workouts for weight loss, on your own weekly schedule',
     component: lazy(() => import('./apps/body-burn/BodyBurn')),
   },
+  {
+    id: 'booth-scout',
+    name: 'Booth Scout',
+    icon: '🧭',
+    description: 'I/ITSEC 2026 hall map: your topics, daily booth routes, notes and visited flags',
+    component: lazy(() => import('./apps/booth-scout/BoothScout')),
+  },
 ];
