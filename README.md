@@ -45,6 +45,8 @@ Snap shelf labels in a shop and see which product is really cheaper.
 
 ### 🧭 Booth Scout (I/ITSEC 2026)
 
+**Shareable link (no install):** https://kola93.github.io/toolbox/scout/ opens Booth Scout on its own in any phone or laptop browser. Each person's plan and notes stay in their own browser, and after the first visit it keeps working without signal. "Add to Home Screen" is optional.
+
 An offline map and planner for the I/ITSEC 2026 exhibit hall, focused on your topics.
 
 - **Hall map** drawn from the official floor plan (440 booths, pavilions, entrances): pinch/scroll zoom, booth numbers and names when zoomed in, booths coloured by topic (AI, procedural generation, open world, digital/world twins, Unreal, plus your own keywords).

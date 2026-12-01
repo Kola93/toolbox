@@ -27,7 +27,7 @@ import { doorPoint, FEET_PER_MINUTE, routeThrough, type Pt } from './route';
 import { TOPICS, type TopicId } from './topics';
 import './booth-scout.css';
 
-const BASE = '/app/booth-scout';
+const APP_BASE = '/app/booth-scout';
 type Tab = 'map' | 'plan' | 'list' | 'notes';
 
 function initialDay(): string {
@@ -36,7 +36,13 @@ function initialDay(): string {
   return live?.key ?? SHOW.days[SHOW.days.length - 1].key;
 }
 
-export default function BoothScout() {
+interface Props {
+  /** Runs as its own web page (no PocketDeck shell); routes live at the root of the hash. */
+  standalone?: boolean;
+}
+
+export default function BoothScout({ standalone = false }: Props) {
+  const BASE = standalone ? '' : APP_BASE;
   const [states, setStates] = useStore<States>(KEYS.scoutStates, {});
   const [plan, setPlan] = useStore<Plan | null>(KEYS.scoutPlan, null);
   const [storedSettings, setSettings] = useStore<ScoutSettings>(KEYS.scoutSettings, DEFAULT_SETTINGS);
@@ -159,9 +165,11 @@ export default function BoothScout() {
   return (
     <div className="scout">
       <header className="bar">
-        <button className="icon-btn" aria-label="Back to PocketDeck" onClick={() => navigate('/')}>
-          ←
-        </button>
+        {!standalone && (
+          <button className="icon-btn" aria-label="Back to PocketDeck" onClick={() => navigate('/')}>
+            ←
+          </button>
+        )}
         <h1>🧭 Booth Scout</h1>
         <span className="chip static small">I/ITSEC 2026</span>
       </header>
@@ -265,6 +273,7 @@ export default function BoothScout() {
         {tab === 'list' && <ListTab states={states} rel={rel} topics={topics} planned={planned} onOpen={openBooth} />}
         {tab === 'notes' && (
           <NotesTab
+            standalone={standalone}
             states={states}
             rel={rel}
             topics={topics}

@@ -7,9 +7,13 @@ interface Props {
   states: States;
   rel: Map<number, Relevance>;
   topics: Topic[];
+  standalone?: boolean;
   onOpen: (id: number) => void;
   onReset: () => void;
 }
+
+/** Public link to the standalone planner. */
+export const SHARE_URL = 'https://kola93.github.io/toolbox/scout/';
 
 const csvCell = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
@@ -34,7 +38,7 @@ function rowsFor(states: States, rel: Map<number, Relevance>, topics: Topic[]) {
   });
 }
 
-export function NotesTab({ states, rel, topics, onOpen, onReset }: Props) {
+export function NotesTab({ states, rel, topics, standalone, onOpen, onReset }: Props) {
   const [msg, setMsg] = useState('');
   const rows = rowsFor(states, rel, topics);
   const visitedCount = Object.values(states).filter((s) => s.visited).length;
@@ -146,6 +150,25 @@ export function NotesTab({ states, rel, topics, onOpen, onReset }: Props) {
           </a>
           , saved {new Date(SHOW.fetchedAt).toLocaleString()}. Everything works offline. Notes stay on this device.
         </p>
+        <p className="small muted">Unofficial attendee tool. Not affiliated with NDIA, NTSA or I/ITSEC. Check booth locations on the official map if something looks off.</p>
+        <button
+          className="btn"
+          onClick={async () => {
+            const data = { title: 'Booth Scout for I/ITSEC 2026', text: 'Offline I/ITSEC 2026 hall map and booth planner. Opens in your browser, nothing to install.', url: SHARE_URL };
+            try {
+              if (navigator.share) await navigator.share(data);
+              else {
+                await navigator.clipboard.writeText(SHARE_URL);
+                setMsg('Link copied');
+              }
+            } catch {
+              /* cancelled */
+            }
+          }}
+        >
+          🔗 Share this planner with a colleague
+        </button>
+        {!standalone && <p className="small muted">Link: {SHARE_URL}</p>}
         <button className="btn link danger" onClick={() => confirm('Delete all notes, visited flags, priorities and the plan?') && onReset()}>
           Reset all Booth Scout data
         </button>
